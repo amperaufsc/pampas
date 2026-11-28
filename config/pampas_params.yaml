@@ -1,8 +1,19 @@
+#
+# All config file paths must be relative to the project root.
+#
 /yolo_node:
   ros__parameters:
     confidence_threshold: 0.8
     use_sim_time: false
-    yolo_weights_path: "" # Relative path from the repo root
+    yolo_weights_path: ""
+    
+/perception_node:
+  ros__parameters:
+    set_disparity: true # Defines how the image received on '/disparity' is processed. If true, treats it as a depth map; otherwise, as a disparity map.
+    stereo_cam_baseline: 0.15
+    left_camera_info: "/src/amp_perception/perception/config/OAKDLR_left_04_26.yaml"
+    right_camera_info: /src/amp_perception/perception/config/OAKDLR_right_04_26.yaml
+    use_sim_time: false
     
 /mapper_node:
   ros__parameters:

@@ -8,8 +8,7 @@ from sensor_msgs.msg import Image
 from cv_bridge import CvBridge
 from yolov8_msgs.msg import InferenceWithConfidence
 from yolov8_msgs.msg import Yolov8Inference
-from amp_utils.definitions import get_file_path_from_root, get_project_root
-import time
+from amp_utils.definitions import get_file_path_from_root
 
 bridge = CvBridge()
 
@@ -59,6 +58,9 @@ class LifecycleCameraSubscriber(LifecycleNode):
             self.get_logger().info("Configuring Yolo Node")
 
             model_weight_path = get_file_path_from_root(self.get_parameter('yolo_weights_path').value)
+
+            if not model_weight_path.is_file():
+                raise ValueError("Model path set does not correspond to a file.")
 
             # Intialize Yolo
             self.model = YOLO(model_weight_path)
@@ -147,6 +149,9 @@ class LifecycleCameraSubscriber(LifecycleNode):
                 try:
                     path = get_file_path_from_root(param.value)
 
+                    if not path.is_file():
+                        raise ValueError("Model path set does not correspond to a file.")                    
+
                     # Intialize Yolo
                     self.model = YOLO(path)
                     
@@ -157,10 +162,10 @@ class LifecycleCameraSubscriber(LifecycleNode):
                         successful=False,
                         reason='Model weights path received does not match a file'
                     )
-                except ValueError: 
+                except ValueError as e: 
                     return SetParametersResult(
                         successful=False,
-                        reason='Model weights path is empty'
+                        reason=f'{e}'
                     )
                 except Exception as e:
                     return SetParametersResult(
