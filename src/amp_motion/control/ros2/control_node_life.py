@@ -1,17 +1,12 @@
 #!/usr/bin/env python3
 import rclpy
-#---------------------
-#Lifecycle imports
 from rclpy.lifecycle import LifecycleNode
 from rclpy.lifecycle import LifecycleState
 from rclpy.lifecycle import TransitionCallbackReturn
-#---------------------
 from nav_msgs.msg import Odometry
 from nav_msgs.msg import Path
-from geometry_msgs.msg import Pose
 from geometry_msgs.msg import PoseStamped
 from std_msgs.msg import Float32
-from rclpy.duration import Duration
 import numpy as np
 from fs_msgs.msg import ControlCommand
 from lateral_control.kls_lateral_motion_controller import KLS_Lateral_Motion_Controller
@@ -19,24 +14,13 @@ from include.kls_lateral_motion_controller_gains import KLS_Lateral_Motion_Contr
 from include.vehicle_parameters import Vehicle_Parameters
 from include.vehicle_state import Vehicle_State
 from longitudinal_control.longitudinal_controller import Longitudinal_Controller
-from longitudinal_control.PID_controller import PIDController
-import yaml
-
-#---------------------
-# Debbug Messages:
-#   self.get_logger().info('Path Unconfigured. (o_o)')
-#   self.get_logger().info('Configuring PathNode... (o.o)')
-#   self.get_logger().info('Activating PathNode... (o‿o)')
-#   self.get_logger().info('Deactivating PathNode... (-‿-)')
-#   self.get_logger().info('Cleaning up PathNode...(x‿x)')
-#   self.get_logger().info('Shutting down PathNode... (x_x)')
-#---------------------
+from rcl_interfaces.msg import FloatingPointRange, ParameterDescriptor, SetParametersResult
 
 
 class ControlNode(LifecycleNode):
     def __init__(self):
         super().__init__('control_node')
-        self.get_logger().info('Path Unconfigured. (o_o)')
+        self.get_logger().info('Control Unconfigured')
         self.subscription_path = None
         self.subscription_odom = None
         self.publisher_ = None
@@ -46,30 +30,80 @@ class ControlNode(LifecycleNode):
         self.ey_publisher_ = None
         self.path_publisher_ = None
         self.timer = None
+        self.control = None
+        self.longitudinal_controller = None
 
-    #---------------------
-    #Base lifecycle callback
-    # def on_activate(self, state: LifecycleState) -> TransitionCallbackReturn:
-    #     return TransitionCallbackReturn.SUCCESS #More common and simple
-    #     return super().on_activate(state) #Used in activate and deactivate because it's more sensitive
-    #---------------------
-    
+        # Parameters declaration
+        self.declare_parameter(
+            'Kp',
+            0.05,
+            ParameterDescriptor(
+                description='Proportional gain for the controller',
+                floating_point_range=[FloatingPointRange(from_value=0.0, to_value=10.0, step=0.001)]
+            )
+        )
+
+        self.declare_parameter(
+            'Ki',
+            0.01,
+            ParameterDescriptor(
+                description='Integral gain for the controller',
+                floating_point_range=[FloatingPointRange(from_value=0.0, to_value=10.0, step=0.001)]
+            )
+        )
+
+        self.declare_parameter(
+            'Kd',
+            0.0,
+            ParameterDescriptor(
+                description='Derivative gain for the controller',
+                floating_point_range=[FloatingPointRange(from_value=0.0, to_value=10.0, step=0.001)]
+            )
+        )
+
+        self.declare_parameter(
+            'Key',
+            1.7,
+            ParameterDescriptor(
+                description='Gain for the cross-track error (y-axis)',
+                floating_point_range=[FloatingPointRange(from_value=0.0, to_value=10.0, step=0.01)]
+            )
+        )
+
+        self.declare_parameter(
+            'Keh',
+            1.5,
+            ParameterDescriptor(
+                description='Gain for the heading error',
+                floating_point_range=[FloatingPointRange(from_value=0.0, to_value=10.0, step=0.01)]
+            )
+        )
+
+        self.declare_parameter(
+            'speed',
+            1.0,
+            ParameterDescriptor(
+                description='Target linear speed',
+                floating_point_range=[FloatingPointRange(from_value=0.0, to_value=5.0, step=0.1)]
+            )
+        )
+
+        self.declare_parameter(
+            'sampling_period',
+            0.01,
+            ParameterDescriptor(
+                description='Sampling period for the control loop in seconds',
+                floating_point_range=[FloatingPointRange(from_value=0.001, to_value=1.0, step=0.001)]
+            )
+        )
+
+        self.add_on_set_parameters_callback(self.params_callback)
+
 
     def on_configure(self, state: LifecycleState) -> TransitionCallbackReturn:
-        self.get_logger().info('Configuring PathNode... (o.o)')
-        self.subscription_path = self.create_subscription(Path, '/path_concatenated', self.path_callback, 10)
-        self.subscription_odom = self.create_subscription(Odometry, 'odom', self.odom_callback, 10)
-
-        # difinição dos parametros que estão no arquivo yaml (control/config/control_parameters.yaml)
-        self.declare_parameter('Kp', 0.05)
-        self.declare_parameter('Ki', 0.01)
-        self.declare_parameter('Kd', 0.0)
-        self.declare_parameter('Key', 1.7)
-        self.declare_parameter('Keh', 1.5)
-        self.declare_parameter('speed', 1.0)
-        self.declare_parameter('sampling_period', 0.01)
-
-
+        self.get_logger().info('Configuring Control Node')
+        self.index = 0
+        
         self.Kp = self.get_parameter('Kp').value
         self.Ki = self.get_parameter('Ki').value
         self.Kd = self.get_parameter('Kd').value
@@ -78,23 +112,17 @@ class ControlNode(LifecycleNode):
         self.speed = self.get_parameter('speed').value
         self.T = self.get_parameter('sampling_period').value
 
-        self.index = 0
-
-        vehicle_parameters = Vehicle_Parameters(1, np.radians(35), np.radians(-35)) #axle_length - steering_up_limit - steering_down_limit
+        self.vehicle_parameters = Vehicle_Parameters(1, np.radians(35), np.radians(-35)) #axle_length - steering_up_limit - steering_down_limit
 
         kls_lateral_motion_controller_gains = KLS_Lateral_Motion_Controller_Gains(self.Key, self.Keh) #lateral error gain - orientation error gain
-        self.control = KLS_Lateral_Motion_Controller(vehicle_parameters, kls_lateral_motion_controller_gains)
+        self.control = KLS_Lateral_Motion_Controller(self.vehicle_parameters, kls_lateral_motion_controller_gains)
         self.longitudinal_controller = Longitudinal_Controller(self.Kp, self.Ki, self.Kd, self.T, self.speed)
-        #self.PID_Controller = PIDController(Kp, Ki, Kd, T)
         self.received_path= False
         self.received_odom = False
         self.closest_index = 0
 
-        return TransitionCallbackReturn.SUCCESS
-    
-
-    def on_activate(self, state: LifecycleState) -> TransitionCallbackReturn:
-        self.get_logger().info('Activating ControlNode... (o‿o)')
+        self.subscription_path = self.create_subscription(Path, '/path_concatenated', self.path_callback, 10)
+        self.subscription_odom = self.create_subscription(Odometry, 'odom', self.odom_callback, 10)
 
         self.publisher_ = self.create_lifecycle_publisher(ControlCommand, 'control', 10)
         self.speed_publisher_ = self.create_lifecycle_publisher(Float32, '/speed', 10)
@@ -103,27 +131,35 @@ class ControlNode(LifecycleNode):
         self.ey_publisher_ = self.create_lifecycle_publisher(Float32, '/ey', 10)
         self.path_publisher_ = self.create_lifecycle_publisher(Path, 'reference_path', 10)
 
+        return TransitionCallbackReturn.SUCCESS
+    
+
+    def on_activate(self, state: LifecycleState) -> TransitionCallbackReturn:
+        self.get_logger().info('Activating Control Node')
+
         self.timer = self.create_timer(float(self.T), self.timer_callback)
 
         return super().on_activate(state)
 
 
     def on_deactivate(self, state: LifecycleState) -> TransitionCallbackReturn:
-        self.get_logger().info('Deactivating ControlNode... (-‿-)')
+        self.get_logger().info('Deactivating Control Node')
 
         if self.timer is not None:
             self.destroy_timer(self.timer)
             self.timer = None
 
-        self._destroy_publishers()
         return super().on_deactivate(state)
 
 
     def on_cleanup(self, state: LifecycleState) -> TransitionCallbackReturn:
-        self.get_logger().info('Cleaning up ControlNode...(x‿x)')
+        self.get_logger().info('Cleaning up Control Node')
 
+        self._destroy_publishers()
         self._destroy_subscriptions()
 
+        self.control = None
+        self.longitudinal_controller = None
         self.received_path = False
         self.received_odom = False
         self.closest_index = 0
@@ -132,7 +168,7 @@ class ControlNode(LifecycleNode):
 
 
     def on_shutdown(self, state: LifecycleState) -> TransitionCallbackReturn:
-        self.get_logger().info('Shutting down ControlNode... (x_x)')
+        self.get_logger().info('Shutting down Control Node')
 
         if self.timer is not None:
             self.destroy_timer(self.timer)
@@ -158,8 +194,6 @@ class ControlNode(LifecycleNode):
         self.timestamp = np.array(self.timestamp)
 
         self.received_path = True
-        self.get_logger().info('Path')
-
 
     def odom_callback(self, msg):
         self.received_odom = True
@@ -182,9 +216,7 @@ class ControlNode(LifecycleNode):
 
     def timer_callback(self):
         if self.received_odom:                
-            #speed = ((self.body_linear_velocity_x)**2 + (self.body_linear_velocity_y)**2)**0.5
             speed = self.body_linear_velocity_x
-            #self.get_logger().info('Speed: "%f"' %speed)
             speed_msg = Float32()
             speed_msg.data = speed
 
@@ -230,9 +262,9 @@ class ControlNode(LifecycleNode):
                 self.eh_publisher_.publish(eh_msg)
                 self.ey_publisher_.publish(ey_msg)
             else:
-                self.get_logger().warn("Path not received")
+                self.get_logger().debug("Path not received")
         else:
-            self.get_logger().warn("Odom not received")
+            self.get_logger().debug("Odom not received")
 
 
     def path_publishing(self, np_array_path):
@@ -249,6 +281,7 @@ class ControlNode(LifecycleNode):
             
         path_msg.poses = poses
         self.path_publisher_.publish(path_msg)
+
     
     #Função Própria
     def _destroy_publishers(self, names=None):
@@ -281,6 +314,48 @@ class ControlNode(LifecycleNode):
             if sub is not None:
                 self.destroy_subscription(sub)
                 setattr(self, name, None)
+
+    def params_callback(self, params):
+        try:
+            update_lateral = False
+            update_longitudinal = False
+
+            for param in params:
+                if param.name == 'Kp':
+                    self.Kp = param.value
+                    update_longitudinal = True
+                elif param.name == 'Ki':
+                    self.Ki = param.value
+                    update_longitudinal = True
+                elif param.name == 'Kd':
+                    self.Kd = param.value
+                    update_longitudinal = True
+                elif param.name == 'speed':
+                    self.speed = param.value
+                    update_longitudinal = True
+                elif param.name == 'sampling_period':
+                    self.T = param.value
+                    update_longitudinal = True
+                    if self.timer is not None:
+                        self.destroy_timer(self.timer)
+                        self.timer = self.create_timer(float(self.T), self.timer_callback)
+                elif param.name == 'Key':
+                    self.Key = param.value
+                    update_lateral = True
+                elif param.name == 'Keh':
+                    self.Keh = param.value
+                    update_lateral = True
+
+            if update_lateral and self.control is not None:
+                gains = KLS_Lateral_Motion_Controller_Gains(self.Key, self.Keh)
+                self.control = KLS_Lateral_Motion_Controller(self.vehicle_parameters, gains)
+
+            if update_longitudinal and self.longitudinal_controller is not None:
+                self.longitudinal_controller = Longitudinal_Controller(self.Kp, self.Ki, self.Kd, self.T, self.speed)
+
+            return SetParametersResult(successful=True, reason='Parameters updated')
+        except Exception as e:
+            return SetParametersResult(successful=False, reason=f'Error updating parameters: {e}')
 
 
 def main(args=None):
