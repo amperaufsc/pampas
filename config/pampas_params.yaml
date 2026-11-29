@@ -9,9 +9,9 @@
     
 /perception_node:
   ros__parameters:
-    set_disparity: true # Defines how the image received on '/disparity' is processed. If true, treats it as a depth map; otherwise, as a disparity map.
+    set_disparity: true # Defines how the stereo image received is processed. If true, treats it as a depth map; otherwise, as a disparity map.
     stereo_cam_baseline: 0.15
-    left_camera_info: "/src/amp_perception/perception/config/OAKDLR_left_04_26.yaml"
+    left_camera_info: /src/amp_perception/perception/config/OAKDLR_left_04_26.yaml
     right_camera_info: /src/amp_perception/perception/config/OAKDLR_right_04_26.yaml
     use_sim_time: false
     
@@ -19,4 +19,26 @@
   ros__parameters:
     source_frame: oak_left_camera_optical_frame
     target_frame: left_camera_link
+    use_sim_time: false
+
+/path_node:
+  ros__parameters:
+    max_angle_change_gain: 5.0
+    max_wrong_color_gain: 20.0
+    sqd_diff_path_len_sensor_range: 0.0
+    std_dvt_left_right_cones: 0.0
+    std_dvt_track_width_gain: 0.0
+    T: 0.01
+    frame_id: /map
+    use_sim_time: false
+
+/control_node:
+  ros__parameters:
+    Kd: 0.0
+    Keh: 1.5
+    Key: 1.7
+    Ki: 0.01
+    Kp: 0.05
+    sampling_period: 0.01
+    speed: 1.0
     use_sim_time: false
