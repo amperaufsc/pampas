@@ -6,6 +6,7 @@ import sensor_msgs_py.point_cloud2 as pc2
 from rclpy.lifecycle import LifecycleNode
 from rclpy.lifecycle import LifecycleState
 from rclpy.lifecycle import TransitionCallbackReturn
+from rcl_interfaces.msg import ParameterDescriptor, SetParametersResult
 from nav_msgs.msg import Odometry
 from nav_msgs.msg import Path
 from geometry_msgs.msg import Pose
@@ -34,12 +35,12 @@ Ciclo Emergêncial(Problema no active):
 unconfigured -> inactive -> active -> finalized
 
 Transições:
-    - on_configure  : Inicializar variáveis, declarar parâmetros e começar a escutar
+- on_configure  : Inicializar variáveis, declarar parâmetros e começar a escutar
                     as subscriptions
-    - on_activate   : Cria os publishers e inicia o timer, começar a pública o path
-    - on_deactivate : Destroí os publishers e o timer
-    - on_cleanup    : Destroí subscriptions e reseta variáveis
-    - on_shutdown   : Clean-up só que podendo ser acessado de qualquer estado, MATA o nó
+- on_activate   : Cria os publishers e inicia o timer, começar a pública o path
+- on_deactivate : Destroí os publishers e o timer
+- on_cleanup    : Destroí subscriptions e reseta variáveis
+- on_shutdown   : Clean-up só que podendo ser acessado de qualquer estado, MATA o nó
 """
 
 
@@ -48,8 +49,7 @@ class PathNode(LifecycleNode):
     def __init__(self):
         super().__init__('path_node')
 
-        #Reservando espaço pra usar depois
-        self.get_logger().info('Path Unconfigured. (o_o)')
+        self.get_logger().info('Path Unconfigured.')
         self._sub_odom = None
         self._sub_track = None
         self._sub_go = None
@@ -57,21 +57,72 @@ class PathNode(LifecycleNode):
         self._publisher_concatenated = None
         self._publisher_pointcloud = None
         self._timer = None
+        self.planner = None
 
-        self.declare_parameter('max_angle_change_gain', 5.0)
-        self.declare_parameter('std_dvt_track_width_gain', 0.0)
-        self.declare_parameter('std_dvt_left_right_cones', 0.0)
-        self.declare_parameter('max_wrong_color_gain', 20.0)
-        self.declare_parameter('sqd_diff_path_len_sensor_range', 0.0)
-        self.declare_parameter('T', 0.01)
-        self.declare_parameter('frame_id', 'frame_id')
+        self.declare_parameter(
+            'max_angle_change_gain',
+            5.0,
+            ParameterDescriptor(
+                description='Gain penalizing sharp steering angle changes along the planned path.'
+            )
+        )
+        self.declare_parameter(
+            'std_dvt_track_width_gain',
+            0.0,
+            ParameterDescriptor(
+                description='Gain penalizing standard deviation in estimated track width.'
+            )
+        )
+        self.declare_parameter(
+            'std_dvt_left_right_cones',
+            0.0,
+            ParameterDescriptor(
+                description='Gain penalizing standard deviation between left and right cone distances.'
+            )
+        )
+        self.declare_parameter(
+            'max_wrong_color_gain',
+            20.0,
+            ParameterDescriptor(
+                description='Gain penalizing path segments that violate expected cone color boundaries.'
+            )
+        )
+        self.declare_parameter(
+            'sqd_diff_path_len_sensor_range',
+            0.0,
+            ParameterDescriptor(
+                description='Gain penalizing the squared difference between planned path length and sensor range.'
+            )
+        )
+        self.declare_parameter(
+            'T',
+            0.01,
+            ParameterDescriptor(
+                description='Sampling period for the path planning timer loop, in seconds.'
+            )
+        )
+        self.declare_parameter(
+            'frame_id',
+            'frame_id',
+            ParameterDescriptor(
+                description='Reference coordinate frame ID used for published path and pointcloud messages.'
+            )
+        )
 
+        self.max_angle_change_gain = float(self.get_parameter('max_angle_change_gain').value)
+        self.std_dvt_track_width_gain = float(self.get_parameter('std_dvt_track_width_gain').value)
+        self.std_dvt_left_right_cones = float(self.get_parameter('std_dvt_left_right_cones').value)
+        self.max_wrong_color_gain = float(self.get_parameter('max_wrong_color_gain').value)
+        self.sqd_diff_path_len_sensor_range = float(self.get_parameter('sqd_diff_path_len_sensor_range').value)
+        self._T = float(self.get_parameter('T').value)
+        self._frame_id = self.get_parameter('frame_id').value
+
+        self.add_on_set_parameters_callback(self.params_callback)
 
     #Lifecycle Callbacks
-
     def on_configure(self, state: LifecycleState) -> TransitionCallbackReturn:
         #Escuta para ter as informações mas não publica
-        self.get_logger().info('Configuring PathNode...')
+        self.get_logger().info('Configuring Path node...')
         
         try:
             self._sub_odom = self.create_subscription(Odometry, 'odom', self.odom_callback, 10)
@@ -82,34 +133,26 @@ class PathNode(LifecycleNode):
             self._publisher_concatenated = self.create_lifecycle_publisher(Path, 'path_concatenated', 10)
             self._publisher_pointcloud = self.create_lifecycle_publisher(PointCloud2, 'track_pointcloud', 10)
 
-            max_angle_change_gain = float(self.get_parameter('max_angle_change_gain').value)
-            std_dvt_track_width_gain = float(self.get_parameter('std_dvt_track_width_gain').value)
-            std_dvt_left_right_cones = float(self.get_parameter('std_dvt_left_right_cones').value)
-            max_wrong_color_gain = float(self.get_parameter('max_wrong_color_gain').value)
-            sqd_diff_path_len_sensor_range = float(self.get_parameter('sqd_diff_path_len_sensor_range').value)
+            self.max_angle_change_gain = float(self.get_parameter('max_angle_change_gain').value)
+            self.std_dvt_track_width_gain = float(self.get_parameter('std_dvt_track_width_gain').value)
+            self.std_dvt_left_right_cones = float(self.get_parameter('std_dvt_left_right_cones').value)
+            self.max_wrong_color_gain = float(self.get_parameter('max_wrong_color_gain').value)
+            self.sqd_diff_path_len_sensor_range = float(self.get_parameter('sqd_diff_path_len_sensor_range').value)
             self._T = float(self.get_parameter('T').value)
             self._frame_id = self.get_parameter('frame_id').value
 
-            self.get_logger().info('max_angle_change_gain:"%f"' % max_angle_change_gain)
-            self.get_logger().info('std_dvt_track_width_gain:"%f"' % std_dvt_track_width_gain)
-            self.get_logger().info('std_dvt_left_right_cones:"%f"' % std_dvt_left_right_cones)
+            self.get_logger().debug('max_angle_change_gain:"%f"' % self.max_angle_change_gain)
+            self.get_logger().debug('std_dvt_track_width_gain:"%f"' % self.std_dvt_track_width_gain)
+            self.get_logger().debug('std_dvt_left_right_cones:"%f"' % self.std_dvt_left_right_cones)
 
             gains = Bayesian_Inference_Gains(
-                max_angle_change_gain,
-                std_dvt_track_width_gain,
-                std_dvt_left_right_cones,
-                max_wrong_color_gain,
-                sqd_diff_path_len_sensor_range,
+                self.max_angle_change_gain,
+                self.std_dvt_track_width_gain,
+                self.std_dvt_left_right_cones,
+                self.max_wrong_color_gain,
+                self.sqd_diff_path_len_sensor_range,
             )
             self.planner = Bayesian_Inference_Planner(gains)
-
-            #Mudado para não declarar as variáveis uma segunda vez
-            max_angle_change_gain = float(self.get_parameter('max_angle_change_gain').value)
-            std_dvt_track_width_gain = float(self.get_parameter('std_dvt_track_width_gain').value)
-            std_dvt_left_right_cones = float(self.get_parameter('std_dvt_left_right_cones').value)
-            max_wrong_color_gain = float(self.get_parameter('max_wrong_color_gain').value)
-            sqd_diff_path_len_sensor_range = float(self.get_parameter('sqd_diff_path_len_sensor_range').value)
-
 
             self.track_received = False
             self.odom_received = False
@@ -124,8 +167,7 @@ class PathNode(LifecycleNode):
             self.position = np.array([0, 0])
             self.obstacle_global = []
 
-            
-            self.get_logger().info('Pathnode Configured! (o.o)')
+            self.get_logger().info('Path node Configured!')
             return TransitionCallbackReturn.SUCCESS
         except Exception as e:
             self.get_logger().error(f"Configuration failed: {e}")
@@ -136,7 +178,7 @@ class PathNode(LifecycleNode):
 
     def on_activate(self, state: LifecycleState) -> TransitionCallbackReturn:
         #Começa a publicar e o timer
-        self.get_logger().info('Activating PathNode...')
+        self.get_logger().info('Activating Path node...')
 
         try:
             self._publisher_.on_activate(state)
@@ -144,7 +186,7 @@ class PathNode(LifecycleNode):
             self._publisher_pointcloud.on_activate(state)
 
             self._timer = self.create_timer(self._T, self.timer_callback)
-            self.get_logger().info('Pathnode Activated! (o‿o)')
+            self.get_logger().info('Path node Activated!')
             return super().on_activate(state)
 
         except Exception as e:
@@ -157,7 +199,7 @@ class PathNode(LifecycleNode):
 
     def on_deactivate(self, state: LifecycleState) -> TransitionCallbackReturn:
         #Contrário do on_activate
-        self.get_logger().info('Deactivating PathNode...')
+        self.get_logger().info('Deactivating Path node...')
 
         try:
             if self._timer is not None:
@@ -168,7 +210,7 @@ class PathNode(LifecycleNode):
             self._publisher_concatenated.on_deactivate(state)
             self._publisher_pointcloud.on_deactivate(state)
 
-            self.get_logger().info('Pathnode Deactivated! (-‿-)')
+            self.get_logger().info('Path node Deactivated!')
             return super().on_deactivate(state)
 
         except Exception as e:
@@ -182,12 +224,13 @@ class PathNode(LifecycleNode):
     def on_cleanup(self, state: LifecycleState) -> TransitionCallbackReturn:
         # Terminar de "limpar" o nó  
         # Não precisa limpar os publishers pq é necessário passar pelo deactivate
-        self.get_logger().info('Cleaning up PathNode...')
+        self.get_logger().info('Cleaning up Path node...')
 
         try:
             self._destroy_subscriptions()
             self._destroy_publishers()
 
+            self.planner = None
             self.track_received = False
             self.odom_received = False
             self.obstacle_numpy_array = []
@@ -198,7 +241,7 @@ class PathNode(LifecycleNode):
             self.position = np.array([0, 0])
             self.obstacle_global = []
             
-            self.get_logger().info('PathNode Cleaned Up! (x‿x)')
+            self.get_logger().info('Path node Cleaned Up!')
             return TransitionCallbackReturn.SUCCESS
         except Exception as e:
             self.get_logger().error(f"Cleaning failed: {e}")
@@ -212,7 +255,7 @@ class PathNode(LifecycleNode):
         Called when the node is shutting down from any state.
         Release everything that may still be alive.
         """
-        self.get_logger().info('Shutting down PathNode...')
+        self.get_logger().info('Shutting down Path node...')
 
         try:
             if self._timer is not None:
@@ -222,8 +265,7 @@ class PathNode(LifecycleNode):
             self._destroy_subscriptions()
             self._destroy_publishers()
 
-            
-            self.get_logger().info('PathNode Shutted Down! (x_x)')
+            self.get_logger().info('Path node Shutted Down!')
             return TransitionCallbackReturn.SUCCESS
         except Exception as e:
             self.get_logger().error(f"Shutdown failed: {e}")
@@ -233,7 +275,7 @@ class PathNode(LifecycleNode):
 
     
     def track_callback(self, msg):
-        self.get_logger().info('Track Received')
+        self.get_logger().debug('Track Received')
         obstacle_list = []
         self.track_pointcloud_msg = msg
         for cone in msg.track:
@@ -256,7 +298,7 @@ class PathNode(LifecycleNode):
 
     def odom_callback(self, msg):
         # self.get_logger().info('X: "%f"' % msg.pose.pose.position.x)
-        self.get_logger().info('Odom Received')
+        self.get_logger().debug('Odom Received')
         if self.track_received:
             orientation_q = msg.pose.pose.orientation
             orientation_list = [orientation_q.x, orientation_q.y, orientation_q.z, orientation_q.w]
@@ -319,7 +361,6 @@ class PathNode(LifecycleNode):
                 pose.pose.position.y = point[1]
                 poses.append(pose)
         
-        
         self.get_logger().info('Publishing')
         path_msg.poses = poses
         self._publisher_concatenated.publish(path_msg)
@@ -331,10 +372,9 @@ class PathNode(LifecycleNode):
                     pointcloud=self.track_to_pointcloud()
                     self._publisher_pointcloud.publish(pointcloud)
             else:
-                self.get_logger().info('Track not Received')
+                self.get_logger().debug('Track not Received')
                     
             if self.go_msg.mission == "trackdrive" and self.track_received:
-                self.get_logger().info('oi')
 
                 self.local_cones = []
                 for cone in self.obstacle_numpy_array:
@@ -345,13 +385,11 @@ class PathNode(LifecycleNode):
                 
                 obstacle_global_array = np.array(self.obstacle_numpy_array)
 
-                self.get_logger().info('cones: "%s"' %self.obstacle_global_array[:2])
+                self.get_logger().debug('cones: "%s"' %self.obstacle_global_array[:2])
                 np_array_path,np_array_path_concatenated = self.planner.get_interpolated_path(self.obstacle_numpy_array, self.car_pose)
                 
                 self.path_publishing(np_array_path)
-                self.path_publishing_concatenated(np_array_path_concatenated)
-                self.get_logger().info('Waypoints')
-        
+                self.path_publishing_concatenated(np_array_path_concatenated)        
 
             if self.go_msg.mission == "acceleration":
                 first_position = np.array([0, 0])
@@ -372,8 +410,6 @@ class PathNode(LifecycleNode):
                 self.path_publishing(interpolator(np.linspace(0,1,100)))
             
             if self.go_msg.mission == "skidpad":
-                self.get_logger().info('skidpad received')
-
                 pkg_share_dir = get_package_share_directory('path_planning')
 
                 skidpad_csv_path = os.path.join(pkg_share_dir, 'ros2', 'skidpad.csv')
@@ -461,13 +497,55 @@ class PathNode(LifecycleNode):
             if sub is not None:
                 self.destroy_subscription(sub)
                 setattr(self, name, None)
+
+    def params_callback(self, params):
+        try:
+            update_gains = False
+
+            for param in params:
+                if param.name == 'max_angle_change_gain':
+                    self.max_angle_change_gain = float(param.value)
+                    update_gains = True
+                elif param.name == 'std_dvt_track_width_gain':
+                    self.std_dvt_track_width_gain = float(param.value)
+                    update_gains = True
+                elif param.name == 'std_dvt_left_right_cones':
+                    self.std_dvt_left_right_cones = float(param.value)
+                    update_gains = True
+                elif param.name == 'max_wrong_color_gain':
+                    self.max_wrong_color_gain = float(param.value)
+                    update_gains = True
+                elif param.name == 'sqd_diff_path_len_sensor_range':
+                    self.sqd_diff_path_len_sensor_range = float(param.value)
+                    update_gains = True
+                elif param.name == 'T':
+                    self._T = float(param.value)
+                    if self._timer is not None:
+                        self.destroy_timer(self._timer)
+                        self._timer = self.create_timer(self._T, self.timer_callback)
+                elif param.name == 'frame_id':
+                    self._frame_id = param.value
+
+            if update_gains and self.planner is not None:
+                gains = Bayesian_Inference_Gains(
+                    self.max_angle_change_gain,
+                    self.std_dvt_track_width_gain,
+                    self.std_dvt_left_right_cones,
+                    self.max_wrong_color_gain,
+                    self.sqd_diff_path_len_sensor_range,
+                )
+                self.planner = Bayesian_Inference_Planner(gains)
+
+            return SetParametersResult(successful=True, reason='Parameters updated')
+        except Exception as e:
+            return SetParametersResult(successful=False, reason=f'Error updating parameters: {e}')
+
 def main():
    rclpy.init()
    path_node = PathNode()
    rclpy.spin(path_node)
    path_node.destroy_node()
    rclpy.shutdown()
-
 
 
 if __name__ == '__main__':
