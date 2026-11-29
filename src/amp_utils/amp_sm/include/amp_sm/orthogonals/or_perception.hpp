@@ -24,7 +24,7 @@ public:
         
         // lista de nós que fazem parte do subsistema
         std::vector<std::string> nodes = {
-            "/perception_lifecycle_node",
+            "/perception_node",
             "/yolo_node"
         };
 
