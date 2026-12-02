@@ -8,6 +8,7 @@ services:
     container_name: pampas
     stdin_open: true
     tty: true
+    privileged: true
 
     build:
       context: .
@@ -27,6 +28,9 @@ services:
         target: /pampas/src/Pangolin
       - type: tmpfs
         target: /pampas/.git/modules/
+
+    devices:
+      - /dev:/dev
 
     develop:
       watch:

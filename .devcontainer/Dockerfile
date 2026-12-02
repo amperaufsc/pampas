@@ -36,7 +36,8 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     libavcodec-dev libavutil-dev libavformat-dev libswscale-dev libavdevice-dev \
     libdc1394-dev libraw1394-dev libopenni-dev \
     # ORB_SLAM3
-    libopencv-dev libboost-all-dev
+    libopencv-dev libboost-all-dev \
+    usbutils
 
 RUN python3 -m pip install --no-cache-dir wheel setuptools
 
