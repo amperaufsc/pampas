@@ -5,7 +5,7 @@ from rclpy.lifecycle import LifecycleState
 from rclpy.lifecycle import TransitionCallbackReturn
 from nav_msgs.msg import Odometry
 from nav_msgs.msg import Path
-from geometry_msgs.msg import PoseStamped
+from geometry_msgs.msg import PoseStamped, Point
 from std_msgs.msg import Float32
 import numpy as np
 from fs_msgs.msg import ControlCommand
@@ -15,6 +15,8 @@ from include.vehicle_parameters import Vehicle_Parameters
 from include.vehicle_state import Vehicle_State
 from longitudinal_control.longitudinal_controller import Longitudinal_Controller
 from rcl_interfaces.msg import FloatingPointRange, ParameterDescriptor, SetParametersResult
+from visualization_msgs.msg import Marker
+from math import pi, cos, sin, acos
 
 
 class ControlNode(LifecycleNode):
@@ -32,6 +34,7 @@ class ControlNode(LifecycleNode):
         self.timer = None
         self.control = None
         self.longitudinal_controller = None
+        self.pi = pi;
 
         # Parameters declaration
         self.declare_parameter(
@@ -130,6 +133,7 @@ class ControlNode(LifecycleNode):
         self.eh_publisher_ = self.create_lifecycle_publisher(Float32, '/eh', 10)
         self.ey_publisher_ = self.create_lifecycle_publisher(Float32, '/ey', 10)
         self.path_publisher_ = self.create_lifecycle_publisher(Path, 'reference_path', 10)
+        self.steering_arrow_publisher = self.create_lifecycle_publisher(Marker, '/steering_arrow', 10)
 
         return TransitionCallbackReturn.SUCCESS
     
@@ -212,7 +216,8 @@ class ControlNode(LifecycleNode):
         self.body_linear_velocity_y = msg.twist.twist.linear.y
         
         self.vehicle_state = Vehicle_State(self.position[0], self.position[1], yaw, self.body_linear_velocity_x, self.body_linear_velocity_y, 0)
-    
+
+        self.last_odom = msg
 
     def timer_callback(self):
         if self.received_odom:                
@@ -246,16 +251,18 @@ class ControlNode(LifecycleNode):
                 steering_command = - self.control.update_steering_angle_control_signal(self.reference_path, self.vehicle_state)
                 throttle_command, brake_command = self.longitudinal_controller.update_torque_control_signal(self.path, self.vehicle_state)
 
-                self.get_logger().debug('Throttle: "%f"' %throttle_command)
-                self.get_logger().debug('Steering: "%f"' %steering_command)
-                self.get_logger().debug('Throttle: "%f"' %throttle_command)
-
                 msg = ControlCommand()
                 msg.steering = steering_command
                 msg.throttle = throttle_command
                 msg.brake = brake_command 
 
                 self.path_publishing(self.reference_path)
+
+                # Arrow message that points to steering direction
+                if self.last_odom:
+                    arrow_msg = self.steering_direction_arrow_msg(msg, self.last_odom)
+                    self.steering_arrow_publisher.publish(arrow_msg)
+
                 self.publisher_.publish(msg)
                 self.speed_publisher_.publish(speed_msg)
                 self.erro_ant_publisher_.publish(erro_ant_msg)
@@ -356,6 +363,46 @@ class ControlNode(LifecycleNode):
             return SetParametersResult(successful=True, reason='Parameters updated')
         except Exception as e:
             return SetParametersResult(successful=False, reason=f'Error updating parameters: {e}')
+
+    def steering_direction_arrow_msg(self, control_msg : ControlCommand, odom_msg : Odometry) -> Marker :
+
+        # Turning the steering message into 2d points
+        radians = (pi / 2) * control_msg.steering
+
+        pose = odom_msg.pose.pose
+
+        x_point = cos(radians)
+        y_point = sin(radians)
+        # Mounting msg
+        marker_msg = Marker()
+        marker_msg.header = odom_msg.header
+
+        marker_msg.type = Marker.ARROW
+        marker_msg.action = Marker.ADD
+
+        marker_msg.points = [
+            Point(x=pose.position.x, y=pose.position.y, z=pose.position.z),
+            Point(x=pose.position.x+x_point, y=pose.position.y+y_point, z=pose.position.z)
+        ]
+
+        # Setting arrow size
+        marker_msg.scale.x = 0.05
+        marker_msg.scale.y = 0.10
+        marker_msg.scale.z = 0.15
+
+        # Setting arrow colors
+
+        if y_point > 0:
+            marker_msg.color.r = 0.0
+            marker_msg.color.g = 0.0
+            marker_msg.color.b = 1.0
+        else:
+            marker_msg.color.r = 1.0
+            marker_msg.color.g = 1.0
+            marker_msg.color.b - 0.0
+        marker_msg.color.a = 1.0
+
+        return marker_msg
 
 
 def main(args=None):

@@ -141,10 +141,6 @@ class PathNode(LifecycleNode):
             self._T = float(self.get_parameter('T').value)
             self._frame_id = self.get_parameter('frame_id').value
 
-            self.get_logger().debug('max_angle_change_gain:"%f"' % self.max_angle_change_gain)
-            self.get_logger().debug('std_dvt_track_width_gain:"%f"' % self.std_dvt_track_width_gain)
-            self.get_logger().debug('std_dvt_left_right_cones:"%f"' % self.std_dvt_left_right_cones)
-
             gains = Bayesian_Inference_Gains(
                 self.max_angle_change_gain,
                 self.std_dvt_track_width_gain,
@@ -275,7 +271,6 @@ class PathNode(LifecycleNode):
 
     
     def track_callback(self, msg):
-        self.get_logger().debug('Track Received')
         obstacle_list = []
         self.track_pointcloud_msg = msg
         for cone in msg.track:
@@ -298,7 +293,6 @@ class PathNode(LifecycleNode):
 
     def odom_callback(self, msg):
         # self.get_logger().info('X: "%f"' % msg.pose.pose.position.x)
-        self.get_logger().debug('Odom Received')
         if self.track_received:
             orientation_q = msg.pose.pose.orientation
             orientation_list = [orientation_q.x, orientation_q.y, orientation_q.z, orientation_q.w]
@@ -335,8 +329,6 @@ class PathNode(LifecycleNode):
                 pose.pose.position.y = point[1]
                 poses.append(pose)
         
-        
-        self.get_logger().info('Publishing')
         path_msg.poses = poses
         self._publisher_.publish(path_msg)
 
@@ -361,7 +353,6 @@ class PathNode(LifecycleNode):
                 pose.pose.position.y = point[1]
                 poses.append(pose)
         
-        self.get_logger().info('Publishing')
         path_msg.poses = poses
         self._publisher_concatenated.publish(path_msg)
 
@@ -371,8 +362,6 @@ class PathNode(LifecycleNode):
             if self.track_received:
                     pointcloud=self.track_to_pointcloud()
                     self._publisher_pointcloud.publish(pointcloud)
-            else:
-                self.get_logger().debug('Track not Received')
                     
             if self.go_msg.mission == "trackdrive" and self.track_received:
 
@@ -385,7 +374,6 @@ class PathNode(LifecycleNode):
                 
                 obstacle_global_array = np.array(self.obstacle_numpy_array)
 
-                self.get_logger().debug('cones: "%s"' %self.obstacle_global_array[:2])
                 np_array_path,np_array_path_concatenated = self.planner.get_interpolated_path(self.obstacle_numpy_array, self.car_pose)
                 
                 self.path_publishing(np_array_path)
