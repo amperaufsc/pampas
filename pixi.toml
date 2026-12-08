@@ -46,8 +46,12 @@ pre-commit = "*"
 [feature.perception.dependencies]
 ros-humble-depthai-ros-driver = "*"
 
+[feature.control.dependencies]
+simple-pid = "*"
+pyserial = ">=3.5,<4"
+
 [environments]
-default = { features = ["perception"], solve-group = "default" }
+default = { features = ["perception", "control"], solve-group = "default" }
 dev = { features = ["dev"], solve-group = "default" }
 docs = { features = ["docs"], no-default-feature = true }
 
