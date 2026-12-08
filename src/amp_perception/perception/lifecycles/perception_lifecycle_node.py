@@ -112,14 +112,13 @@ class Lifecycle_Perception(LifecycleNode):
         self.get_logger().info("Callback called with synchronized messages")
         try:
             # Parametros
-            focal_length = 453.6716
             baseline = 0.15
 
             cv2disp_map = bridge.imgmsg_to_cv2(disparity)
             cv2img_left = bridge.imgmsg_to_cv2(img_left_msg)
 
             # Cria a track
-            track = self.perception_methods.get_object_on_map(cv2img_left, cv2disp_map, inference.yolov8_inference, baseline, focal_length)
+            track = self.perception_methods.get_object_on_map(cv2img_left, cv2disp_map, inference.yolov8_inference, baseline)
 
             # Compoe a mensagem de track
             track = self.perception_methods.track_stamped_with_covariance_msg_compose(track, img_left_msg.header)

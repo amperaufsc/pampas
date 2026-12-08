@@ -9,7 +9,7 @@ class DisparityEstimator:
         self.intrinsic_matrix=intrinsics['camera_matrix']['data']
         self.set_disparity = set_disparity
 
-    def get_object_on_map(self,left_img,disp_map,yolo,baseline,focal_length):
+    def get_object_on_map(self,left_img,disp_map,yolo,baseline):
         cone_list=[]
 
         # Image height and width
@@ -22,7 +22,7 @@ class DisparityEstimator:
         
         track=TrackStampedWithCovariance()
         
-        for box in self.bb_on_left:
+        for box_index, box in enumerate(self.bb_on_left, start=1):
             cone = ConeWithCovariance()
             cor=box.class_name
 
@@ -53,14 +53,14 @@ class DisparityEstimator:
             disp_slice = disp_map[y_min:y_max, x_min:x_max]
 
             # Remove points value zero
-            reliable_pixels = disp_slice[disp_map > 0]
-                
+            reliable_pixels = disp_slice[disp_slice > 0]
+
             disparity=np.median(reliable_pixels)
 
             confidence = box.confidence
             
             if disparity >= 85:
-                X,Y,Z=self.triangulation(self.disp_map,centro_x,centro_y,baseline,focal_length)
+                X,Y,Z=self.triangulation(centro_x,centro_y,baseline,disparity)
                 cone.location.x = X
                 cone.location.y = Y
                 cone.location.z = Z
@@ -77,35 +77,22 @@ class DisparityEstimator:
                 cone.deviation = deviation
                 cone.confidence = confidence
                 
-                if cone.location.z > 0.85 and cone.location.z < 5:
+                if cone.location.z < 5:
                     cone_list.append(cone)                
-        
-            # cv2.circle(left_img,(centro_x,centro_y),1,(0,0,255))
-            # cv2.putText(left_img,str(Z),(centro_x,centro_y),cv2.FONT_HERSHEY_COMPLEX,1,(255,255,255),2,cv2.LINE_AA)
-            # cv2.imshow('left image',left_img)
-            # cv2.waitKey(0)
+
         track.track=cone_list
         
         return track
     
-    def triangulation(self,disp_map,ponto_x,ponto_y,baseline,focal_length):
-        lado=15
-        disp_map=np.array(disp_map)
-        
-        disp_slice=disp_map[(ponto_y-lado//2):(ponto_y+lado//2),(ponto_x-lado//2):(ponto_x+lado//2)]
-        
-        disparity=np.median(disp_slice)
-
+    def triangulation(self,ponto_x,ponto_y,baseline,disparity):
+        # Load intrinsic parameters
         cx=self.intrinsic_matrix[0][2]
-        cy=self.intrinsic_matrix[1][2]
-        
+        cy=self.intrinsic_matrix[1][2]  
+
+        # Load focal length
         focal_length_x=self.intrinsic_matrix[0][0]
         focal_length_y=self.intrinsic_matrix[1][1]
-        
-        baseline=0.150
-    
-        #rclpy.get_logger().info(disparity)
-        
+
         if self.set_disparity:
             
             Z = disparity
@@ -125,7 +112,3 @@ class DisparityEstimator:
         track_stamped.header = header
         track_stamped.track = cone_track.track
         return track_stamped
-
-
-        
-        
