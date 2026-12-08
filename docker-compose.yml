@@ -32,6 +32,9 @@ services:
     devices:
       - /dev:/dev
 
+    group_add:
+      - "986" # uucp
+
     develop:
       watch:
         # Automatically rebuild on updates to these files

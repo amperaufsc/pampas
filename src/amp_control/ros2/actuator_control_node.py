@@ -4,7 +4,7 @@ from typing import cast
 
 import rclpy
 from amp_control.hardware.actuator import DCMotorSteeringActuator, SteeringActuator
-from amp_control.hardware.board import MockBoard
+from amp_control.hardware.board import MockBoard, ArduinoBoard
 from amp_control.hardware.sensor import AnalogPositionSensor
 from rclpy.node import Node, ParameterDescriptor
 from simple_pid import PID
@@ -89,7 +89,7 @@ class ActuatorControlNode(Node):
         )
 
     def _build_steering_actuator(self) -> SteeringActuator:
-        board = MockBoard()
+        board = ArduinoBoard()
         controller = PID(
             Kp=float(
                 cast(float, self.get_parameter("steering_actuator_controller.kp").value)

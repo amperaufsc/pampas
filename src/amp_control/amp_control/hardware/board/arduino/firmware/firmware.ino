@@ -7,8 +7,8 @@ const uint8_t PWM_PIN         = 9;   // motor driver PWM
 const uint8_t LEFT_PIN        = 7;   // direction: left
 const uint8_t RIGHT_PIN       = 8;   // direction: right
 const uint8_t SENSOR_PIN      = A0;  // steering position sensor (analog)
-const uint8_t LIMIT_LEFT_PIN  = 2;   // limit switch at the left end stop
-const uint8_t LIMIT_RIGHT_PIN = 3;   // limit switch at the right end stop
+const uint8_t LIMIT_LEFT_PIN  = 3;   // limit switch at the left end stop
+const uint8_t LIMIT_RIGHT_PIN = 4;   // limit switch at the right end stop
 
 const uint8_t LIMIT_TRIGGERED = LOW;
 const unsigned long LIMIT_RELEASE_DEBOUNCE_MS = 10;  // triggers instantly, releases after 10 ms stable

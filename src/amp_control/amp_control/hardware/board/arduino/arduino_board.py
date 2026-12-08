@@ -10,7 +10,7 @@ class ArduinoBoard(Board):
 
     def __init__(
         self,
-        port: str = "/dev/ttyUSB0",
+        port: str = "/dev/ttyACM0",
         baud: int = 115200,
     ):
         self._serial = pyserial.Serial(port, baud, timeout=0.01)
@@ -46,6 +46,10 @@ class ArduinoBoard(Board):
                     self._last_rx = time.monotonic()
                 except ValueError:
                     pass
+
+    def limit_switches(self) -> tuple[bool, bool]:
+        self._update()
+        return self._left_limit_triggered, self._right_limit_triggered
 
     def close(self):
         self.drive(0.0)
