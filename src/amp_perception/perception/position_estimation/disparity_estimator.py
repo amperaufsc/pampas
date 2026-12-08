@@ -12,6 +12,10 @@ class DisparityEstimator:
     def get_object_on_map(self,left_img,disp_map,yolo,baseline,focal_length):
         cone_list=[]
 
+        # Image height and width
+        height = left_img.shape[0]
+        width = left_img.shape[1]
+
         self.bb_on_left=yolo
         self.left_img=left_img
         self.disp_map=disp_map
@@ -21,14 +25,37 @@ class DisparityEstimator:
         for box in self.bb_on_left:
             cone = ConeWithCovariance()
             cor=box.class_name
-            centro_x=int((int(box.top)+int(box.bottom))/2)
-            centro_y=int((int(box.left)+int(box.right))/2)
-            lado=15
-            disp_map=np.array(disp_map)
-        
-            disp_slice=disp_map[(centro_y-lado//2):(centro_y+lado//2),(centro_x-lado//2):(centro_x+lado//2)]
-        
-            disparity=np.median(disp_slice)
+
+            # Extract bounding boxes corner points
+            x1 = box.top
+            y1 = box.left
+            x2 = box.bottom
+            y2 = box.right
+
+            # Finding the center of the bbx
+            centro_y = int((abs(y2 - y1) / 2) + min(y1, y2))
+            centro_x = int((abs(x2 - x1) / 2) + min(x1, x2))
+
+            # Bbx width and height
+            bb_w = x2 - x1
+            bb_h = y2 - y1
+
+            # Finding the new bbx, that is smaller and preciser
+            side_x = max(1, (bb_w * 0.15) // 2)
+            side_y = max(1, (bb_h * 0.2) // 2)
+
+            # Garanteing that the values are compatible to the image size
+            x_min = int(max(0, centro_x - side_x))
+            y_min = int(max(0, centro_y - side_y))
+            x_max = int(min(width, centro_x + side_x))
+            y_max = int(min(height, centro_y + side_y))
+
+            disp_slice = disp_map[y_min:y_max, x_min:x_max]
+
+            # Remove points value zero
+            reliable_pixels = disp_slice[disp_map > 0]
+                
+            disparity=np.median(reliable_pixels)
 
             confidence = box.confidence
             
@@ -43,8 +70,6 @@ class DisparityEstimator:
                     cone.color=1
                 elif cor == 'large_orange_cone':
                     cone.color=2
-                # if cone.location.z < 20:
-                #     cone_list.append(cone)
 
                 deviationZ = 0.0096*cone.location.z + 0.1643   #linearização do erro da detecção vs distancia no eixo z
                 deviationX = 0.0232*cone.location.x + 0.1204   #linearização do erro da detecção vs distancia no eixo x
@@ -52,7 +77,7 @@ class DisparityEstimator:
                 cone.deviation = deviation
                 cone.confidence = confidence
                 
-                if cone.location.z < 5:
+                if cone.location.z > 0.85 and cone.location.z < 5:
                     cone_list.append(cone)                
         
             # cv2.circle(left_img,(centro_x,centro_y),1,(0,0,255))
