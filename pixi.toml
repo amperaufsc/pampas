@@ -17,18 +17,8 @@ cuda-version = "12.9.*"
 pytorch-gpu = "*"
 arm-variant = { build = "*tegra*" }
 
-[activation.env]
-ORB_SLAM3_ROOT_DIR = "$PIXI_PROJECT_ROOT/src/ORB_SLAM3"
-LD_LIBRARY_PATH = "$PIXI_PROJECT_ROOT/src/ORB_SLAM3/lib:$PIXI_PROJECT_ROOT/src/ORB_SLAM3/Thirdparty/DBoW2/lib:$PIXI_PROJECT_ROOT/src/ORB_SLAM3/Thirdparty/g2o/lib:$LD_LIBRARY_PATH"
-
 [tasks]
-build-pangolin = "cmake -S src/Pangolin -B build/pangolin -GNinja -DCMAKE_INSTALL_PREFIX=$CONDA_PREFIX && cmake --build build/pangolin && cmake --install build/pangolin"
-build-orbslam = { cmd = "./build.sh", cwd = "src/ORB_SLAM3", depends-on = [
-    "build-pangolin",
-] }
-build = { cmd = "colcon build --symlink-install", depends-on = [
-    "build-orbslam",
-] }
+build = { cmd = "colcon build --symlink-install"}
 
 [dependencies]
 ros-humble-desktop = ">=0.10.0,<0.11"
@@ -40,18 +30,13 @@ mkdocs-material = "*"
 
 [feature.dev.dependencies]
 gdb = "*"
-clang-tools = "*"
-pre-commit = "*"
-
-[feature.perception.dependencies]
-ros-humble-depthai-ros-driver = "*"
 
 [feature.control.dependencies]
 simple-pid = "*"
 pyserial = ">=3.5,<4"
 
 [environments]
-default = { features = ["perception", "control"], solve-group = "default" }
+default = { features = ["control"], solve-group = "default" }
 dev = { features = ["dev"], solve-group = "default" }
 docs = { features = ["docs"], no-default-feature = true }
 
