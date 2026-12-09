@@ -10,3 +10,7 @@ config/yolo_scripts/
 
 # MkDocs build
 site/
+
+# pixi environments
+.pixi/*
+!.pixi/config.toml
