@@ -7,7 +7,7 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from ament_index_python.packages import get_package_share_directory
 from launch.actions import TimerAction
 from launch.actions import DeclareLaunchArgument as LaunchArg
-from amp_utils.definitions import get_file_path_from_root, banner_mount
+from amp_utils.definitions import get_file_path_from_root
 
 
 def generate_launch_description():
@@ -129,8 +129,8 @@ def generate_launch_description():
                     }.items()
     )
     delayed_smacc_launch = TimerAction(
-            period=25.0,
-            actions=[LogInfo(msg="Tempo Acabou !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"),
+            period=10.0,
+            actions=[LogInfo(msg="Initializing PAMPAS"),
                      state_machine_launch]
         )
     
@@ -154,9 +154,6 @@ def generate_launch_description():
         LaunchArg('pampas_params_path',
                   default_value=pampas_config_default_path,
                   description='Path of Pampas yaml parameters file'),
-        LogInfo(
-            msg=(banner_mount())
-        ),
         Node(
             package='tf2_ros',
             executable='static_transform_publisher',
