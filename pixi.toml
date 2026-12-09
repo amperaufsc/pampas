@@ -1,0 +1,55 @@
+[workspace]
+authors = ["oasjs <oasjs@proton.me>"]
+channels = ['robostack-humble', 'conda-forge']
+name = "pampas"
+platforms = [
+    # For computers with nvidia gpus
+    { name = "linux-64-cuda", subdir = "linux-64", cuda = "12.0" },
+    # For computers without nvidia gpus
+    { name = "linux-64-cpu", subdir = "linux-64" },
+    # Jetson
+    { name = "jetson", subdir = "linux-aarch64", cuda = "12.0", glibc = "2.35" },
+]
+version = "0.1.0"
+
+[target.jetson.dependencies]
+cuda-version = "12.9.*"
+pytorch-gpu = "*"
+arm-variant = { build = "*tegra*" }
+
+[activation.env]
+ORB_SLAM3_ROOT_DIR = "$PIXI_PROJECT_ROOT/src/ORB_SLAM3"
+LD_LIBRARY_PATH = "$PIXI_PROJECT_ROOT/src/ORB_SLAM3/lib:$PIXI_PROJECT_ROOT/src/ORB_SLAM3/Thirdparty/DBoW2/lib:$PIXI_PROJECT_ROOT/src/ORB_SLAM3/Thirdparty/g2o/lib:$LD_LIBRARY_PATH"
+
+[tasks]
+build-pangolin = "cmake -S src/Pangolin -B build/pangolin -GNinja -DCMAKE_INSTALL_PREFIX=$CONDA_PREFIX && cmake --build build/pangolin && cmake --install build/pangolin"
+build-orbslam = { cmd = "./build.sh", cwd = "src/ORB_SLAM3", depends-on = [
+    "build-pangolin",
+] }
+build = { cmd = "colcon build --symlink-install", depends-on = [
+    "build-orbslam",
+] }
+
+[dependencies]
+ros-humble-desktop = ">=0.10.0,<0.11"
+colcon-common-extensions = ">=0.3.0,<0.4"
+
+[feature.docs.dependencies]
+mkdocs = "*"
+mkdocs-material = "*"
+
+[feature.dev.dependencies]
+gdb = "*"
+clang-tools = "*"
+pre-commit = "*"
+
+[feature.perception.dependencies]
+ros-humble-depthai-ros-driver = "*"
+
+[environments]
+default = { features = ["perception"], solve-group = "default" }
+dev = { features = ["dev"], solve-group = "default" }
+docs = { features = ["docs"], no-default-feature = true }
+
+[feature.docs.tasks]
+docs = "mkdocs serve"
