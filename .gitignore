@@ -8,6 +8,7 @@ config/model_weights/*
 # Workspace
 .vscode/
 **__pycache__
+*.pyc
 
 # MkDocs build
 site/
