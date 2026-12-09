@@ -22,7 +22,7 @@ class DisparityEstimator:
         
         track=TrackStampedWithCovariance()
         
-        for box_index, box in enumerate(self.bb_on_left, start=1):
+        for box in self.bb_on_left:
             cone = ConeWithCovariance()
             cor=box.class_name
 
