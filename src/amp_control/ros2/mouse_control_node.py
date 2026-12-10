@@ -50,7 +50,7 @@ class MousePositionNode(Node):
     def on_motion(self, event):
         w = max(self.root.winfo_width() - 1, 1)
         h = max(self.root.winfo_height() - 1, 1)
-        self.x = -clamp(2.0 * event.x / w - 1.0)
+        self.x = clamp(2.0 * event.x / w - 1.0)
         self.y = -clamp(-event.y / h)
 
     def tick(self):

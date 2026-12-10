@@ -7,18 +7,18 @@ const uint8_t PWM_PIN         = 9;   // motor driver PWM
 const uint8_t LEFT_PIN        = 7;   // direction: left
 const uint8_t RIGHT_PIN       = 8;   // direction: right
 const uint8_t SENSOR_PIN      = A0;  // steering position sensor (analog)
-const uint8_t LIMIT_LEFT_PIN  = 3;   // limit switch at the left end stop
+const uint8_t LIMIT_LEFT_PIN  = 5;   // limit switch at the left end stop
 const uint8_t LIMIT_RIGHT_PIN = 4;   // limit switch at the right end stop
 
 const uint8_t LIMIT_TRIGGERED = LOW;
 const unsigned long LIMIT_RELEASE_DEBOUNCE_MS = 10;  // triggers instantly, releases after 10 ms stable
 
 // ---- Settings ----
-const float MAX_DUTY = 230; // to avoid damaging the motor
+const float MAX_DUTY = 255; // to avoid damaging the motor
 const unsigned long TIMEOUT_MS = 100; // no command for this long -> stop
 const unsigned long TELEMETRY_PERIOD_MS = 10; // 100 Hz
 
-uint8_t motorCommand = 0;
+int motorCommand = 0;
 unsigned long lastCommandMs = 0;
 unsigned long lastTelemetryMs = 0;
 char buf[24];
@@ -48,7 +48,9 @@ void drive(int duty) {
   duty = constrain(duty, -MAX_DUTY, MAX_DUTY);
   digitalWrite(LEFT_PIN,  duty >= 0);
   digitalWrite(RIGHT_PIN, duty <  0);
-  analogWrite(PWM_PIN, abs(duty));
+  duty = abs(duty);
+  duty = map(duty, 1, 190, 120, MAX_DUTY);
+  analogWrite(PWM_PIN, duty);
 }
 
 // Non-blocking line parser (readStringUntil would block up to 1 s).
@@ -102,7 +104,7 @@ void loop() {
   if (now - lastTelemetryMs >= TELEMETRY_PERIOD_MS) {
     lastTelemetryMs = now;
     Serial.print("T,");
-    Serial.print(analogRead(SENSOR_PIN));
+    Serial.print(1024-analogRead(SENSOR_PIN));
     Serial.print(',');
     Serial.print(left ? 1 : 0);
     Serial.print(',');

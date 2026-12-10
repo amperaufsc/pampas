@@ -23,6 +23,7 @@ build = { cmd = "colcon build --symlink-install"}
 [dependencies]
 ros-humble-desktop = ">=0.10.0,<0.11"
 colcon-common-extensions = ">=0.3.0,<0.4"
+compilers = ">=1.11.0,<3"
 
 [feature.docs.dependencies]
 mkdocs = "*"

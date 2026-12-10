@@ -53,8 +53,7 @@ class ActuatorControlNode(Node):
             cast(float, self.get_parameter("steering_actuator_controller.kd").value),
         )
         debug_info = self._steering_actuator.update(
-            self._steering_setpoint,
-            controller_tunings=controller_tunings
+            self._steering_setpoint, controller_tunings=controller_tunings
         )
         self._publish_debug(debug_info)
 
@@ -82,9 +81,9 @@ class ActuatorControlNode(Node):
         self.declare_parameters(
             namespace="position_sensor",
             parameters=[
-                ("min", 0, ParameterDescriptor()),
-                ("center", 612, ParameterDescriptor()),
-                ("max", 1024, ParameterDescriptor()),
+                ("min", 350, ParameterDescriptor()),
+                ("center", 505, ParameterDescriptor()),
+                ("max", 660, ParameterDescriptor()),
             ],
         )
 
