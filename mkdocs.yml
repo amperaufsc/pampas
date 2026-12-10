@@ -19,6 +19,8 @@ nav:
   - Trainee section:
     - Onboarding: trainee-section/onboarding.md
     - Challenge: trainee-section/challenge.md
+  - Others:
+      Measuring Software Performance: others/software-performance.md
 theme:
   name: material
   features:
