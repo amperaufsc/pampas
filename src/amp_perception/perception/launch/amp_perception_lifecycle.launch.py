@@ -1,31 +1,13 @@
 from launch import LaunchDescription
 from launch_ros.actions import Node
-from launch.substitutions import PathJoinSubstitution
-from launch_ros.substitutions import FindPackageShare
 from launch.actions import DeclareLaunchArgument as LaunchArg
-from ament_index_python.packages import get_package_share_directory, get_package_prefix
-from launch.actions import IncludeLaunchDescription, ExecuteProcess
-from launch.launch_description_sources import PythonLaunchDescriptionSource
+from ament_index_python.packages import get_package_share_directory
 from launch.substitutions import LaunchConfiguration
 import os
    
 def generate_launch_description():
-    arquivo_left = "OAKDLR_left_04_26.yaml"
-    arquivo_right = "OAKDLR_right_04_26.yaml"
-    
-    cam_info_left = os.path.join(
-        get_package_share_directory('perception'),
-        'config', 
-        arquivo_left
-    )
-
-    cam_info_right = os.path.join(
-        get_package_share_directory('perception'),
-        'config', 
-        arquivo_right
-    )
-
     return LaunchDescription([
+        LaunchArg('pampas_params_path', default_value=['pampas_params_path'], description='Path for pampas yaml parameters file'),
         LaunchArg('namespace',default_value=[''],description='namespace for Node'),
         LaunchArg('disparity',default_value=['/oak/stereo/image_raw'],description='disparity img topic'),
         LaunchArg('inference',default_value=['inference'],description='yolo inference topic'),
@@ -36,7 +18,7 @@ def generate_launch_description():
         Node(
             package='perception',
             executable='perception_lifecycle_node.py',
-            name='perception_lifecycle_node',
+            name='perception_node',
             namespace=LaunchConfiguration('namespace'),
             output='screen',
             remappings=[
@@ -46,10 +28,7 @@ def generate_launch_description():
                 ('camera/right', LaunchConfiguration('camera/right')), 
                 ('track', LaunchConfiguration('track'))
             ],
-            parameters=[
-                {'left_camera_info': cam_info_left},
-                {'right_camera_info': cam_info_right}
-            ]
+            parameters=[LaunchConfiguration('pampas_params_path')]
         )
         ])
 

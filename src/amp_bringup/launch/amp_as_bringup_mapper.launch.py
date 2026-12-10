@@ -1,46 +1,45 @@
 import os
 from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription, LogInfo 
+from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from ament_index_python.packages import get_package_share_directory
 from launch.actions import TimerAction
 from launch.actions import DeclareLaunchArgument as LaunchArg
+from amp_utils.definitions import get_file_path_from_root
 
 
 def generate_launch_description():
+    #
+    # Pampas file config path declaration
+    #
+    pampas_config_default_path = get_file_path_from_root("/config/pampas_params.yaml")
 
     #
-    #   Motion
+    #   Perception
     #
-    path_launch = IncludeLaunchDescription(
+    perception_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
-            os.path.join(get_package_share_directory('path_planning'), 'launch', 'path_planning_lifecycle.launch.py')
+            os.path.join(get_package_share_directory('perception'), 'launch', 'amp_perception_lifecycle.launch.py')
+        ),
+        launch_arguments={"pampas_params_path" : LaunchConfiguration("pampas_params_path"),
+                          'namespace':""}.items()
+    )
+
+    camera_launch = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            os.path.join(get_package_share_directory('depthai_ros_driver'), 'launch', 'camera.launch.py')
         )
     )
 
-    control_launch = IncludeLaunchDescription(
+    yolo_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
-            os.path.join(get_package_share_directory('control'), 'launch', 'control_lifecycle.launch.py')
-        )
+            os.path.join(get_package_share_directory('yolobot_recognition'), 'launch', 'yolov8_lifecycle.launch.py')
+        ),
+        launch_arguments={"pampas_params_path" : LaunchConfiguration("pampas_params_path"),
+                          'namespace':""}.items()
     )
-
-    low_level_control_launch = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            os.path.join(get_package_share_directory('control'), 'launch', 'low_level_control.launch.py')
-        )
-    )
-
-    check_launch = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            os.path.join(get_package_share_directory('control'), 'launch', 'check_lifecycle.launch.py')
-        )
-    )
-
-    # -- implementar can node --
-
-    #
-    #  
 
     #
     #   Mapper
@@ -49,7 +48,8 @@ def generate_launch_description():
         PythonLaunchDescriptionSource(
             os.path.join(get_package_share_directory('mapper'), 'launch', 'mapper_lifecycle.launch.py')
         ),
-        launch_arguments={'odom':'/orbslam/odom',
+        launch_arguments={"pampas_params_path" : LaunchConfiguration("pampas_params_path"),
+                          'odom':'/orbslam/odom',
                           'track':'/track',
                           'track_pub':'/mapper/track'}.items()
     )
@@ -70,6 +70,35 @@ def generate_launch_description():
                           'right_camera':"/oak/right/image_raw",
                           'frame_id':'orbslam3',
                           'namespace':"/AMP"}.items()
+    )
+
+    #
+    #   Motion
+    #
+    path_launch = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            os.path.join(get_package_share_directory('path_planning'), 'launch', 'path_planning_lifecycle.launch.py')
+        ),
+        launch_arguments={"pampas_params_path" : LaunchConfiguration("pampas_params_path")}.items()
+    )
+
+    control_launch = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            os.path.join(get_package_share_directory('control'), 'launch', 'control_lifecycle.launch.py')
+        ),
+        launch_arguments={"pampas_params_path" : LaunchConfiguration("pampas_params_path")}.items()
+    )
+
+    low_level_control_launch = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            os.path.join(get_package_share_directory('control'), 'launch', 'low_level_control.launch.py')
+        )
+    )
+
+    check_launch = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            os.path.join(get_package_share_directory('control'), 'launch', 'check_lifecycle.launch.py')
+        )
     )
 
     #
@@ -99,7 +128,16 @@ def generate_launch_description():
                     'namespace':""
                     }.items()
     )
+    delayed_smacc_launch = TimerAction(
+            period=10.0,
+            actions=[LogInfo(msg="Initializing PAMPAS"),
+                     state_machine_launch]
+        )
+    
 
+    #
+    # Software/Hardware integration
+    #
     can_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
             os.path.join(get_package_share_directory('amp_utils'), 'launch', 'can_pub.launch.py')
@@ -112,46 +150,10 @@ def generate_launch_description():
                     }.items()
     )
 
-    #
-    #
-
-    delayed_smacc_launch = TimerAction(
-        period=25.0,
-        actions=[LogInfo(msg="Tempo Acabou !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"),
-                 state_machine_launch]
-    )
-
-    #
-    #   Perception
-    #
-    perception_launch = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            os.path.join(get_package_share_directory('perception'), 'launch', 'amp_perception_lifecycle.launch.py')
-        ),
-        launch_arguments={'namespace':""}.items()
-    )
-
-    camera_launch = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            os.path.join(get_package_share_directory('depthai_ros_driver'), 'launch', 'camera.launch.py')
-        )
-    )
-
-    yolo_launch = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            os.path.join(get_package_share_directory('yolobot_recognition'), 'launch', 'yolov8_lifecycle.launch.py')
-        ),
-        launch_arguments={'namespace':""}.items()
-    )
-    
-
-    # -- implementar transformacoes --
-
-    #
-    #
-
     return LaunchDescription([
-        LogInfo(msg="=== INICIANDO O BRINGUP DO SISTEMA ==="),
+        LaunchArg('pampas_params_path',
+                  default_value=pampas_config_default_path,
+                  description='Path of Pampas yaml parameters file'),
         Node(
             package='tf2_ros',
             executable='static_transform_publisher',
