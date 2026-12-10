@@ -72,7 +72,8 @@ class Lifecycle_Perception(LifecycleNode):
             self.left_path = get_file_path_from_root(self.get_parameter('left_camera_info').value)
             self.right_path = get_file_path_from_root(self.get_parameter('right_camera_info').value)
             self.set_disparity = self.get_parameter('set_disparity').value
-            self.baseline = self.get_parameter("stereo_cam_baseline").value
+            
+            = self.get_parameter("stereo_cam_baseline").value
 
             with open(self.left_path) as arquivo:
                 self.left_camera_info = yaml.load(arquivo, Loader=yaml.FullLoader)
