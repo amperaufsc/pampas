@@ -17,6 +17,9 @@ cuda-version = "12.9.*"
 pytorch-gpu = "*"
 arm-variant = { build = "*tegra*" }
 
+[activation]
+scripts = ["activate.sh"]
+
 [tasks]
 build = { cmd = "colcon build --symlink-install"}
 
