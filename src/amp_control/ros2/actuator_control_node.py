@@ -71,7 +71,7 @@ class ActuatorControlNode(Node):
             elif param.name == "steering_actuator_controller.kd":
                 kd = float(param.value)
 
-        self._controller.tunings = (kp, ki, kd)
+        self._steering_actuator.controller.tunings = (kp, ki, kd)
         self.get_logger().info(f"PID gains updated: kp={kp}, ki={ki}, kd={kd}")
         return SetParametersResult(successful=True)
 
