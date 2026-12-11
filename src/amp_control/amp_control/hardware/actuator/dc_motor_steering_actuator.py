@@ -36,5 +36,8 @@ class DCMotorSteeringActuator(SteeringActuator):
             controller_error=target_position - measured_position,
         )
 
+    @property
+    def controller(self) -> PID:
+        return self._controller
 
     def stop(self) -> None: ...

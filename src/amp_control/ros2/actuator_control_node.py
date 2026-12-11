@@ -7,6 +7,8 @@ from amp_control.hardware.actuator import DCMotorSteeringActuator, SteeringActua
 from amp_control.hardware.board import MockBoard, ArduinoBoard
 from amp_control.hardware.sensor import AnalogPositionSensor
 from rclpy.node import Node, ParameterDescriptor
+from rcl_interfaces.msg import SetParametersResult
+from rclpy.parameter import Parameter
 from simple_pid import PID
 
 from amp_msgs import msg as amp_msgs
@@ -40,6 +42,7 @@ class ActuatorControlNode(Node):
             1.0 / cast(int, self.get_parameter("update_rate_hz").value),
             self.timer_callback,
         )
+        self.add_on_set_parameters_callback(self.on_set)
 
         self.get_logger().info("Node started")
 
@@ -56,6 +59,22 @@ class ActuatorControlNode(Node):
             self._steering_setpoint, controller_tunings=controller_tunings
         )
         self._publish_debug(debug_info)
+
+    def on_set(self, params: list[Parameter]) -> SetParametersResult:
+        kp, ki, kd = self._controller.tunings
+
+        for param in params:
+            if param.name == "steering_actuator_controller.kp":
+                kp = float(param.value)
+            elif param.name == "steering_actuator_controller.ki":
+                ki = float(param.value)
+            elif param.name == "steering_actuator_controller.kd":
+                kd = float(param.value)
+
+        self._controller.tunings = (kp, ki, kd)
+        self.get_logger().info(f"PID gains updated: kp={kp}, ki={ki}, kd={kd}")
+        return SetParametersResult(successful=True)
+
 
     @property
     def steering_actuator(self) -> SteeringActuator:
