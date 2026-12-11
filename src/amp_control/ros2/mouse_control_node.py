@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-
 """Publishes mouse position normalized to [-1, 1], works on Wayland (via XWayland).
 
 Wayland blocks global pointer reads, so the mouse is captured inside a window.
