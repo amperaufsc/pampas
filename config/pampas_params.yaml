@@ -41,4 +41,25 @@
     Kp: 0.05
     sampling_period: 0.01
     speed: 1.0
+    # Vehicle reference point -> published camera-link, in reference axes.
+    # Replace these zero extrinsics and the legacy dimensions with measurements.
+    wheelbase: 1.0
+    steering_left_limit_deg: 35.0
+    steering_right_limit_deg: 35.0
+    camera_x: 0.0
+    camera_y: 0.0
+    camera_z: 0.0
+    camera_roll: 0.0
+    camera_pitch: 0.0
+    camera_yaw: 0.0
+    control_frame: map
+    reference_frame: base_link
+    # geometry_msgs/TwistStamped at the reference point; x forward, y left, m/s.
+    velocity_topic: velocity
+    fit_points: 5
+    min_speed: 0.1
+    min_frenet_denominator: 0.1
+    odom_timeout: 0.5
+    velocity_timeout: 0.5
+    path_timeout: 1.0
     use_sim_time: false

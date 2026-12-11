@@ -16,6 +16,9 @@ find_package(fs_msgs REQUIRED)
 find_package(lifecycle_msgs REQUIRED)
 find_package(rclcpp_lifecycle REQUIRED)
 
+install(DIRECTORY high_level_control DESTINATION lib/${PROJECT_NAME}
+  PATTERN "__pycache__" EXCLUDE)
+
 # uncomment the following section in order to fill in
 # further dependencies manually.
 # find_package(<dependency> REQUIRED)
@@ -54,6 +57,7 @@ install(
         PROGRAMS 
         ros2/control_node.py
         ros2/control_node_life.py
+        ros2/kls_test_velocity.py
         DESTINATION lib/${PROJECT_NAME}
 )
 
@@ -108,6 +112,13 @@ install(
 install(DIRECTORY launch DESTINATION share/${PROJECT_NAME})
 
 if(BUILD_TESTING)
+  find_package(ament_cmake_pytest REQUIRED)
+  ament_add_pytest_test(kls_controller test/test_kls.py
+    APPEND_ENV PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR} PYTEST_DISABLE_PLUGIN_AUTOLOAD=1)
+  ament_add_pytest_test(kls_ros_runtime test/test_ros_runtime.py
+    APPEND_ENV PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR} PYTEST_DISABLE_PLUGIN_AUTOLOAD=1)
+  ament_add_pytest_test(kls_test_velocity test/test_test_velocity.py
+    APPEND_ENV PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR} PYTEST_DISABLE_PLUGIN_AUTOLOAD=1)
   find_package(ament_lint_auto REQUIRED)
   # the following line skips the linter which checks for copyrights
   # comment the line when a copyright and license is added to all source files

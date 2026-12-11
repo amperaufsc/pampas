@@ -1,40 +1,41 @@
-from launch import LaunchDescription
-from launch_ros.actions import Node
-from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
-from launch_ros.substitutions import FindPackageShare
-from launch.actions import DeclareLaunchArgument
-from launch.actions import ExecuteProcess
-from launch.actions import DeclareLaunchArgument as LaunchArg
-from launch.actions import ExecuteProcess
-from launch.substitutions import LaunchConfiguration as LaunchConfig
-from ament_index_python.packages import get_package_share_directory
+"""Controller topic mappings; defaults target the rosbag test auxiliary."""
 import os
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 
 
 def generate_launch_description():
-
-    parameters_file = os.path.join(
-        get_package_share_directory('control'),
-        'config',
-        'control_parameters.yaml'
-    )
-
+    defaults = {
+        'namespace': '',
+        'pampas_params_path': os.path.join(get_package_share_directory('control'),
+                                  'config', 'control_parameters.yaml'),
+        'path': '/kls_test/path',
+        'odom': '/orbslam/odom',
+        'velocity': '/vehicle/velocity',
+        'control': '/control_test',
+        'steering_arrow': '/steering_arrow_test',
+        'tf_static': '/kls_test/tf_static',
+        'use_sim_time': 'true',
+    }
     return LaunchDescription([
-        LaunchArg('namespace', default_value=['control'], description='Namespace for node'),
-        LaunchArg('path', default_value=['/path'], description='Path message topic'),
-        LaunchArg('odom', default_value=['/odom'], description='Odom message topic'),
-        LaunchArg('control', default_value=['control'], description='Control message topic'),
-
+        *[DeclareLaunchArgument(name, default_value=value) for name, value in defaults.items()],
         Node(
-            package='control',
-            executable='control_node.py',
-            name='control_node',
-            namespace= LaunchConfig('namespace'),
-            remappings=[('path', LaunchConfig('path')),
-                        ('odom', LaunchConfig('odom')),
-                        ('control', LaunchConfig('control'))],
-            parameters=[parameters_file],
-        )
-    
+            package='control', executable='control_node.py', name='control_node',
+            namespace=LaunchConfiguration('namespace'), output='screen',
+            parameters=[LaunchConfiguration('pampas_params_path'), {
+                'use_sim_time': ParameterValue(LaunchConfiguration('use_sim_time'), value_type=bool),
+                'velocity_topic': 'velocity',
+            }],
+            remappings=[
+                ('path', LaunchConfiguration('path')),
+                ('odom', LaunchConfiguration('odom')),
+                ('velocity', LaunchConfiguration('velocity')),
+                ('control', LaunchConfiguration('control')),
+                ('steering_arrow', LaunchConfiguration('steering_arrow')),
+                ('/tf_static', LaunchConfiguration('tf_static')),
+            ]),
     ])
-

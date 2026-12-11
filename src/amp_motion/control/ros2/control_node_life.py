@@ -1,416 +1,58 @@
 #!/usr/bin/env python3
+"""Lifecycle entry point used by amp_as_bringup_mapper.launch.py."""
 import rclpy
-from rclpy.lifecycle import LifecycleNode
-from rclpy.lifecycle import LifecycleState
-from rclpy.lifecycle import TransitionCallbackReturn
-from nav_msgs.msg import Odometry
-from nav_msgs.msg import Path
-from geometry_msgs.msg import PoseStamped, Point
-from std_msgs.msg import Float32
-import numpy as np
-from fs_msgs.msg import ControlCommand
-from lateral_control.kls_lateral_motion_controller import KLS_Lateral_Motion_Controller
-from include.kls_lateral_motion_controller_gains import KLS_Lateral_Motion_Controller_Gains
-from include.vehicle_parameters import Vehicle_Parameters
-from include.vehicle_state import Vehicle_State
-from longitudinal_control.longitudinal_controller import Longitudinal_Controller
-from rcl_interfaces.msg import FloatingPointRange, ParameterDescriptor, SetParametersResult
-from visualization_msgs.msg import Marker
-from math import pi, cos, sin, acos
+from rclpy.lifecycle import LifecycleNode, TransitionCallbackReturn
+from high_level_control.ros_controller import ControlRuntime
 
 
-class ControlNode(LifecycleNode):
+class ControlNode(ControlRuntime, LifecycleNode):
     def __init__(self):
         super().__init__('control_node')
-        self.get_logger().info('Control Unconfigured')
-        self.subscription_path = None
-        self.subscription_odom = None
-        self.publisher_ = None
-        self.speed_publisher_ = None
-        self.erro_ant_publisher_ = None
-        self.eh_publisher_ = None
-        self.ey_publisher_ = None
-        self.path_publisher_ = None
-        self.timer = None
-        self.control = None
-        self.longitudinal_controller = None
-        self.pi = pi;
+        self.declare_control_parameters()
+        self.configured = False
 
-        # Parameters declaration
-        self.declare_parameter(
-            'Kp',
-            0.05,
-            ParameterDescriptor(
-                description='Proportional gain for the controller',
-                floating_point_range=[FloatingPointRange(from_value=0.0, to_value=10.0, step=0.001)]
-            )
-        )
-
-        self.declare_parameter(
-            'Ki',
-            0.01,
-            ParameterDescriptor(
-                description='Integral gain for the controller',
-                floating_point_range=[FloatingPointRange(from_value=0.0, to_value=10.0, step=0.001)]
-            )
-        )
-
-        self.declare_parameter(
-            'Kd',
-            0.0,
-            ParameterDescriptor(
-                description='Derivative gain for the controller',
-                floating_point_range=[FloatingPointRange(from_value=0.0, to_value=10.0, step=0.001)]
-            )
-        )
-
-        self.declare_parameter(
-            'Key',
-            1.7,
-            ParameterDescriptor(
-                description='Gain for the cross-track error (y-axis)',
-                floating_point_range=[FloatingPointRange(from_value=0.0, to_value=10.0, step=0.01)]
-            )
-        )
-
-        self.declare_parameter(
-            'Keh',
-            1.5,
-            ParameterDescriptor(
-                description='Gain for the heading error',
-                floating_point_range=[FloatingPointRange(from_value=0.0, to_value=10.0, step=0.01)]
-            )
-        )
-
-        self.declare_parameter(
-            'speed',
-            1.0,
-            ParameterDescriptor(
-                description='Target linear speed',
-                floating_point_range=[FloatingPointRange(from_value=0.0, to_value=5.0, step=0.1)]
-            )
-        )
-
-        self.declare_parameter(
-            'sampling_period',
-            0.01,
-            ParameterDescriptor(
-                description='Sampling period for the control loop in seconds',
-                floating_point_range=[FloatingPointRange(from_value=0.001, to_value=1.0, step=0.001)]
-            )
-        )
-
-        self.add_on_set_parameters_callback(self.params_callback)
-
-
-    def on_configure(self, state: LifecycleState) -> TransitionCallbackReturn:
-        self.get_logger().info('Configuring Control Node')
-        self.index = 0
-        
-        self.Kp = self.get_parameter('Kp').value
-        self.Ki = self.get_parameter('Ki').value
-        self.Kd = self.get_parameter('Kd').value
-        self.Key = self.get_parameter('Key').value
-        self.Keh = self.get_parameter('Keh').value
-        self.speed = self.get_parameter('speed').value
-        self.T = self.get_parameter('sampling_period').value
-
-        self.vehicle_parameters = Vehicle_Parameters(1, np.radians(35), np.radians(-35)) #axle_length - steering_up_limit - steering_down_limit
-
-        kls_lateral_motion_controller_gains = KLS_Lateral_Motion_Controller_Gains(self.Key, self.Keh) #lateral error gain - orientation error gain
-        self.control = KLS_Lateral_Motion_Controller(self.vehicle_parameters, kls_lateral_motion_controller_gains)
-        self.longitudinal_controller = Longitudinal_Controller(self.Kp, self.Ki, self.Kd, self.T, self.speed)
-        self.received_path= False
-        self.received_odom = False
-        self.closest_index = 0
-
-        self.subscription_path = self.create_subscription(Path, '/path_concatenated', self.path_callback, 10)
-        self.subscription_odom = self.create_subscription(Odometry, 'odom', self.odom_callback, 10)
-
-        self.publisher_ = self.create_lifecycle_publisher(ControlCommand, 'control', 10)
-        self.speed_publisher_ = self.create_lifecycle_publisher(Float32, '/speed', 10)
-        self.erro_ant_publisher_ = self.create_lifecycle_publisher(Float32, '/erro_ant', 10)
-        self.eh_publisher_ = self.create_lifecycle_publisher(Float32, '/eh', 10)
-        self.ey_publisher_ = self.create_lifecycle_publisher(Float32, '/ey', 10)
-        self.path_publisher_ = self.create_lifecycle_publisher(Path, 'reference_path', 10)
-        self.steering_arrow_publisher = self.create_lifecycle_publisher(Marker, '/steering_arrow', 10)
-
+    def on_configure(self, state):
+        try:
+            self.configure_control(lifecycle=True)
+        except ValueError as exc:
+            self.get_logger().error(str(exc))
+            return TransitionCallbackReturn.FAILURE
+        self.configured = True
         return TransitionCallbackReturn.SUCCESS
-    
 
-    def on_activate(self, state: LifecycleState) -> TransitionCallbackReturn:
-        self.get_logger().info('Activating Control Node')
+    def on_activate(self, state):
+        result = super().on_activate(state)
+        if result == TransitionCallbackReturn.SUCCESS:
+            self.start_control()
+        return result
 
-        self.timer = self.create_timer(float(self.T), self.timer_callback)
-
-        return super().on_activate(state)
-
-
-    def on_deactivate(self, state: LifecycleState) -> TransitionCallbackReturn:
-        self.get_logger().info('Deactivating Control Node')
-
-        if self.timer is not None:
-            self.destroy_timer(self.timer)
-            self.timer = None
-
+    def on_deactivate(self, state):
+        self.stop_control()
+        self.publish_stop('Control deactivated')
         return super().on_deactivate(state)
 
+    def on_cleanup(self, state):
+        self.destroy_control()
+        self.configured = False
+        return super().on_cleanup(state)
 
-    def on_cleanup(self, state: LifecycleState) -> TransitionCallbackReturn:
-        self.get_logger().info('Cleaning up Control Node')
-
-        self._destroy_publishers()
-        self._destroy_subscriptions()
-
-        self.control = None
-        self.longitudinal_controller = None
-        self.received_path = False
-        self.received_odom = False
-        self.closest_index = 0
-
-        return TransitionCallbackReturn.SUCCESS
-
-
-    def on_shutdown(self, state: LifecycleState) -> TransitionCallbackReturn:
-        self.get_logger().info('Shutting down Control Node')
-
-        if self.timer is not None:
-            self.destroy_timer(self.timer)
-            self.timer = None
-
-        self._destroy_publishers()
-        self._destroy_subscriptions()
-
-        return TransitionCallbackReturn.SUCCESS
-
-    
-    def path_callback(self, path_msg):
-        self.path = []
-        self.timestamp = []
-        for poses in path_msg.poses:
-            x = poses.pose.position.x
-            y = poses.pose.position.y 
-            time_stamp = poses.header.stamp
-            time_stamp_float = time_stamp.sec + time_stamp.nanosec * 1e-9
-            self.path.append([x, y]) 
-            self.timestamp.append([time_stamp_float])
-        self.path = np.array(self.path)
-        self.timestamp = np.array(self.timestamp)
-
-        self.received_path = True
-
-    def odom_callback(self, msg):
-        self.received_odom = True
-        car_position_x = msg.pose.pose.position.x
-        car_position_y = msg.pose.pose.position.y
-        self.odom_timestamp = msg.header.stamp
-        self.odom_time_stamp_float = self.odom_timestamp.sec + self.odom_timestamp.nanosec * 1e-9
-        
-        self.position = np.array([car_position_x, car_position_y])
-
-        orientation_q = msg.pose.pose.orientation
-        orientation_list = [orientation_q.x, orientation_q.y, orientation_q.z, orientation_q.w]
-        yaw = np.arctan2(2*(orientation_q.w*orientation_q.z - orientation_q.x*orientation_q.y), 1 - 2*((orientation_q.y)**2 + (orientation_q.z)**2))
-        
-        self.body_linear_velocity_x = msg.twist.twist.linear.x
-        self.body_linear_velocity_y = msg.twist.twist.linear.y
-        
-        self.vehicle_state = Vehicle_State(self.position[0], self.position[1], yaw, self.body_linear_velocity_x, self.body_linear_velocity_y, 0)
-
-        self.last_odom = msg
-
-    def timer_callback(self):
-        if self.received_odom:                
-            speed = self.body_linear_velocity_x
-            speed_msg = Float32()
-            speed_msg.data = speed
-
-            erro_ant = self.longitudinal_controller.erro
-            erro_ant_msg = Float32()
-            erro_ant_msg.data = erro_ant
-
-            eh = self.control.eh
-            eh_msg = Float32()
-            eh_msg.data = eh
-
-            ey = self.control.ey
-            ey_msg = Float32()
-            ey_msg.data = ey
-
-            if self.received_path:
-                #Procurar apenas em uma janela (20) ao redor do último ponto conhecido.
-                start = max(0, self.closest_index - 20) # onde a janela se inicia, não pode ser menor que 0
-                end   = min(len(self.path), self.closest_index + 20) # onde a janela termina, não pode ser maior que o tamanho do path
-                segment = self.path[start:end] # pega apenas os pontos dentro dessa janela
-                distancias = np.linalg.norm(segment - self.position, axis=1) # calcula as distancias em relação ao carro
-
-                self.closest_index = start + np.argmin(distancias) # o indice mais próximo dentro da janela e transforma em indice global
-
-                self.reference_path = self.path[self.closest_index:]
-
-                steering_command = - self.control.update_steering_angle_control_signal(self.reference_path, self.vehicle_state)
-                throttle_command, brake_command = self.longitudinal_controller.update_torque_control_signal(self.path, self.vehicle_state)
-
-                msg = ControlCommand()
-                msg.steering = steering_command
-                msg.throttle = throttle_command
-                msg.brake = brake_command 
-
-                self.path_publishing(self.reference_path)
-
-                # Arrow message that points to steering direction
-                if self.last_odom:
-                    arrow_msg = self.steering_direction_arrow_msg(msg, self.last_odom)
-                    self.steering_arrow_publisher.publish(arrow_msg)
-
-                self.publisher_.publish(msg)
-                self.speed_publisher_.publish(speed_msg)
-                self.erro_ant_publisher_.publish(erro_ant_msg)
-                self.eh_publisher_.publish(eh_msg)
-                self.ey_publisher_.publish(ey_msg)
-            else:
-                self.get_logger().debug("Path not received")
-        else:
-            self.get_logger().debug("Odom not received")
-
-
-    def path_publishing(self, np_array_path):
-        path_msg = Path()
-        path_msg.header.stamp = self.get_clock().now().to_msg()
-        path_msg.header.frame_id = "fsds/map"
-        poses = []
-        for i, point in enumerate(np_array_path):
-            pose = PoseStamped()
-            pose.header.frame_id = "fsds/map"
-            pose.pose.position.x = point[0]
-            pose.pose.position.y = point[1]
-            poses.append(pose)
-            
-        path_msg.poses = poses
-        self.path_publisher_.publish(path_msg)
-
-    
-    #Função Própria
-    def _destroy_publishers(self, names=None):
-        if names is None:
-            names = [
-                'publisher_',
-                'speed_publisher_',
-                'erro_ant_publisher_',
-                'eh_publisher_',
-                'ey_publisher_',
-                'path_publisher_'
-            ]
-
-        for name in names:
-            pub = getattr(self, name, None)
-            if pub is not None:
-                self.destroy_lifecycle_publisher(pub)
-                setattr(self, name, None)
-
-    #Função Própria
-    def _destroy_subscriptions(self, names=None):
-        if names is None:
-            names = [
-                'subscription_path',
-                'subscription_odom'
-            ]
-
-        for name in names:
-            sub = getattr(self, name, None)
-            if sub is not None:
-                self.destroy_subscription(sub)
-                setattr(self, name, None)
-
-    def params_callback(self, params):
-        try:
-            update_lateral = False
-            update_longitudinal = False
-
-            for param in params:
-                if param.name == 'Kp':
-                    self.Kp = param.value
-                    update_longitudinal = True
-                elif param.name == 'Ki':
-                    self.Ki = param.value
-                    update_longitudinal = True
-                elif param.name == 'Kd':
-                    self.Kd = param.value
-                    update_longitudinal = True
-                elif param.name == 'speed':
-                    self.speed = param.value
-                    update_longitudinal = True
-                elif param.name == 'sampling_period':
-                    self.T = param.value
-                    update_longitudinal = True
-                    if self.timer is not None:
-                        self.destroy_timer(self.timer)
-                        self.timer = self.create_timer(float(self.T), self.timer_callback)
-                elif param.name == 'Key':
-                    self.Key = param.value
-                    update_lateral = True
-                elif param.name == 'Keh':
-                    self.Keh = param.value
-                    update_lateral = True
-
-            if update_lateral and self.control is not None:
-                gains = KLS_Lateral_Motion_Controller_Gains(self.Key, self.Keh)
-                self.control = KLS_Lateral_Motion_Controller(self.vehicle_parameters, gains)
-
-            if update_longitudinal and self.longitudinal_controller is not None:
-                self.longitudinal_controller = Longitudinal_Controller(self.Kp, self.Ki, self.Kd, self.T, self.speed)
-
-            return SetParametersResult(successful=True, reason='Parameters updated')
-        except Exception as e:
-            return SetParametersResult(successful=False, reason=f'Error updating parameters: {e}')
-
-    def steering_direction_arrow_msg(self, control_msg : ControlCommand, odom_msg : Odometry) -> Marker :
-
-        # Turning the steering message into 2d points
-        radians = (pi / 2) * control_msg.steering
-
-        pose = odom_msg.pose.pose
-
-        x_point = cos(radians)
-        y_point = sin(radians)
-        # Mounting msg
-        marker_msg = Marker()
-        marker_msg.header = odom_msg.header
-
-        marker_msg.type = Marker.ARROW
-        marker_msg.action = Marker.ADD
-
-        marker_msg.points = [
-            Point(x=pose.position.x, y=pose.position.y, z=pose.position.z),
-            Point(x=pose.position.x+x_point, y=pose.position.y+y_point, z=pose.position.z)
-        ]
-
-        # Setting arrow size
-        marker_msg.scale.x = 0.05
-        marker_msg.scale.y = 0.10
-        marker_msg.scale.z = 0.15
-
-        # Setting arrow colors
-
-        if y_point > 0:
-            marker_msg.color.r = 0.0
-            marker_msg.color.g = 0.0
-            marker_msg.color.b = 1.0
-        else:
-            marker_msg.color.r = 1.0
-            marker_msg.color.g = 1.0
-            marker_msg.color.b - 0.0
-        marker_msg.color.a = 1.0
-
-        return marker_msg
+    def on_shutdown(self, state):
+        if self.configured:
+            self.stop_control()
+            self.publish_stop('Control shutting down')
+            self.destroy_control()
+            self.configured = False
+        return super().on_shutdown(state)
 
 
 def main(args=None):
     rclpy.init(args=args)
-    control_publisher = ControlNode()
-    rclpy.spin(control_publisher)
-    control_publisher.destroy_node()
-    rclpy.shutdown()
+    node = ControlNode()
+    try:
+        rclpy.spin(node)
+    finally:
+        node.destroy_node()
+        rclpy.shutdown()
 
 
 if __name__ == '__main__':
