@@ -27,8 +27,6 @@ class DCMotorSteeringActuator(SteeringActuator):
 
         measured_position = self._sensor.read()
         motor_command = self._controller(measured_position)
-        if motor_command is None or -10 < motor_command < 10:
-            motor_command = 0.0
 
         self._board.drive(motor_command)
 
