@@ -38,12 +38,18 @@ class ArduinoBoard(Board):
 
         for line in lines:
             parts = line.decode(errors="ignore").strip().split(",")
-            if len(parts) == 4 and parts[0] == "T":
+            if len(parts) == 7 and parts[0] == "T":
                 try:
                     self._raw_sensor_value = int(parts[1])
                     self._left_limit_triggered = parts[2] == "1"
                     self._right_limit_triggered = parts[3] == "1"
+                    applied_pwm: int = int(parts[4])
+                    input_command: int = int(parts[5])
+                    pwm_output: int = int(parts[6])
                     self._last_rx = time.monotonic()
+                    print(applied_pwm)
+                    print(input_command)
+                    print(pwm_output)
                 except ValueError:
                     pass
 

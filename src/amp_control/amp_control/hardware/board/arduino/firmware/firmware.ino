@@ -3,7 +3,7 @@
 // Arduino -> Laptop:  "T,<raw>,<limL>,<limR>\n"  every TELEMETRY_PERIOD_MS
 
 // ---- Pins ----
-const uint8_t PWM_PIN         = 9;   // motor driver PWM
+const uint8_t PWM_PIN         = 10;   // motor driver PWM
 const uint8_t LEFT_PIN        = 7;   // direction: left
 const uint8_t RIGHT_PIN       = 8;   // direction: right
 const uint8_t SENSOR_PIN      = A0;  // steering position sensor (analog)
@@ -14,11 +14,12 @@ const uint8_t LIMIT_TRIGGERED = LOW;
 const unsigned long LIMIT_RELEASE_DEBOUNCE_MS = 10;  // triggers instantly, releases after 10 ms stable
 
 // ---- Settings ----
-const float MAX_DUTY = 255; // to avoid damaging the motor
+const float MAX_DUTY = 175; // to avoid damaging the motor
 const unsigned long TIMEOUT_MS = 100; // no command for this long -> stop
 const unsigned long TELEMETRY_PERIOD_MS = 10; // 100 Hz
 
 int motorCommand = 0;
+int pwmOutput = 0;
 unsigned long lastCommandMs = 0;
 unsigned long lastTelemetryMs = 0;
 char buf[24];
@@ -34,6 +35,7 @@ Limit rightLimit = {LIMIT_RIGHT_PIN, false, 0};
 
 // Contact bounce: trigger immediately (safe direction), release only after a
 // stable period.
+//
 bool readLimit(Limit &limit, unsigned long now) {
   if (digitalRead(limit.pin) == LIMIT_TRIGGERED) {
     limit.state = true;
@@ -49,7 +51,12 @@ void drive(int duty) {
   digitalWrite(LEFT_PIN,  duty >= 0);
   digitalWrite(RIGHT_PIN, duty <  0);
   duty = abs(duty);
-  duty = map(duty, 1, 190, 120, MAX_DUTY);
+  if (duty < 10) {
+    duty = 0;
+  } else {
+    duty = constrain(duty, MAX_DUTY, MAX_DUTY);
+  }
+  pwmOutput = duty;
   analogWrite(PWM_PIN, duty);
 }
 
@@ -91,6 +98,8 @@ void loop() {
       (now - lastCommandMs > TIMEOUT_MS) ? 0.0 : motorCommand
   );
 
+  int inputCommand = motorCommand;
+
   // Limit switches: block motion further into a triggered end stop,
   // but still allow moving back out. Checked every loop, independent of the
   // laptop.
@@ -98,7 +107,6 @@ void loop() {
   bool right = readLimit(rightLimit, now);
   if (left && motorCommand > 0) motorCommand = 0;
   if (right && motorCommand < 0) motorCommand = 0;
-
   drive(motorCommand);
 
   if (now - lastTelemetryMs >= TELEMETRY_PERIOD_MS) {
@@ -108,6 +116,12 @@ void loop() {
     Serial.print(',');
     Serial.print(left ? 1 : 0);
     Serial.print(',');
-    Serial.println(right ? 1 : 0);
+    Serial.print(right ? 1 : 0);
+    Serial.print(',');
+    Serial.print(motorCommand);
+    Serial.print(',');
+    Serial.print(inputCommand);
+    Serial.print(',');
+    Serial.println(pwmOutput);
   }
 }

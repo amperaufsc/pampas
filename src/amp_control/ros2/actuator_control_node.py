@@ -83,7 +83,7 @@ class ActuatorControlNode(Node):
             parameters=[
                 ("min", 350, ParameterDescriptor()),
                 ("center", 505, ParameterDescriptor()),
-                ("max", 660, ParameterDescriptor()),
+                ("max", 600, ParameterDescriptor()),
             ],
         )
 
