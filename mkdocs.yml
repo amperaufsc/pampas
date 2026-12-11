@@ -8,6 +8,10 @@ nav:
           - "Foxglove: Quick Start": getting-started/data-playback-&-visualization/foxglove-quick-start.md
   - Software modules:
       - Overview: software-overview.md
+      - Perception:
+          - Stereo Vision:
+              - Overview: software/perception/stereo_vision/overview.md
+              - Depth Estimation: software/perception/stereo_vision/depth_estimation/depth_estimation.md
       - Integration: software/integration.md
   - Hardware modules:
       - Overview: hardware-overview.md
