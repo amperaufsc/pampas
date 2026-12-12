@@ -38,6 +38,7 @@ gdb = "*"
 [feature.control.dependencies]
 simple-pid = "*"
 pyserial = ">=3.5,<4"
+evdev = ">=2.0.0,<3"
 
 [environments]
 default = { features = ["control"], solve-group = "default" }
