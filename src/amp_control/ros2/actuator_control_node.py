@@ -75,7 +75,6 @@ class ActuatorControlNode(Node):
         self.get_logger().info(f"PID gains updated: kp={kp}, ki={ki}, kd={kd}")
         return SetParametersResult(successful=True)
 
-
     @property
     def steering_actuator(self) -> SteeringActuator:
         return self._steering_actuator
@@ -88,7 +87,7 @@ class ActuatorControlNode(Node):
         self.declare_parameters(
             namespace="steering_actuator_controller",
             parameters=[
-                ("kp", 100.0, ParameterDescriptor()),
+                ("kp", 50.0, ParameterDescriptor()),
                 ("ki", 0.0, ParameterDescriptor()),
                 ("kd", 0.0, ParameterDescriptor()),
                 ("setpoint", 0.0, ParameterDescriptor()),

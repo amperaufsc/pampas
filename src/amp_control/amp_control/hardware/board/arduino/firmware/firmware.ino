@@ -14,7 +14,7 @@ const uint8_t LIMIT_TRIGGERED = LOW;
 const unsigned long LIMIT_RELEASE_DEBOUNCE_MS = 10;  // triggers instantly, releases after 10 ms stable
 
 // ---- Settings ----
-const float MAX_DUTY = 175; // to avoid damaging the motor
+const float MAX_DUTY = 255; // to avoid damaging the motor
 const unsigned long TIMEOUT_MS = 100; // no command for this long -> stop
 const unsigned long TELEMETRY_PERIOD_MS = 10; // 100 Hz
 
@@ -54,7 +54,7 @@ void drive(int duty) {
   if (duty < 10) {
     duty = 0;
   } else {
-    duty = constrain(duty, MAX_DUTY, MAX_DUTY);
+    duty = map(duty, 10, MAX_DUTY, 200, MAX_DUTY);
   }
   pwmOutput = duty;
   analogWrite(PWM_PIN, duty);
