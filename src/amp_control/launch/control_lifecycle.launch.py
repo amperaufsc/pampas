@@ -17,7 +17,7 @@ def generate_launch_description():
 
     control_node = LifecycleNode(
         package="control",
-        executable="control_node_life.py",
+        executable="motion_control_node_life.py",
         name="control_node",
         namespace=LaunchConfig("namespace"),
         output="screen",

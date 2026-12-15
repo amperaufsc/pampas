@@ -1,8 +1,8 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
-from amp_control.hardware.board import Board
-from amp_control.hardware.sensor import PositionSensor
+from control.hardware.board import Board
+from control.hardware.sensor import PositionSensor
 
 
 class SteeringActuator(ABC):

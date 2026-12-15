@@ -30,7 +30,7 @@ struct st_AsOff : smacc2::SmaccState<st_AsOff, Amp_sm>
         std::vector<std::string> nodes_to_configure = {
             "/check_lifecycle_node",
             "/repeater_node",
-            "/perception_lifecycle_node",
+            "/perception_node",
             "/yolo_node",
             "/path_node",
             "/control_node",

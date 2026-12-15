@@ -34,7 +34,7 @@ public:
         // lista de nós que precisam estar ativos ao sair de st_Off.
         std::vector<std::string> on_startup_nodes = {
             "/repeater_node",
-            "/perception_lifecycle_node",
+            "/perception_node",
             "/control_node",
             "/path_node",
             "/yolo_node",

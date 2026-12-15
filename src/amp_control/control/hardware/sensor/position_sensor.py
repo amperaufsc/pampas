@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 
-from amp_control.hardware.board import Board
+from control.hardware.board import Board
 
 
 class PositionSensor(ABC):

@@ -69,7 +69,7 @@ class ClPerceptionLifecycle : public ClLifecycleInterface
 public:
     // 2. Fica minúsculo: apenas repassa a string de destino para a classe mãe
     ClPerceptionLifecycle() 
-        : ClLifecycleInterface("/perception_lifecycle_node/change_state")
+        : ClLifecycleInterface("/perception_node/change_state")
     {
     }
 };

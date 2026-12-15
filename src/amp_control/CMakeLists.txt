@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(amp_control)
+project(control)
 
 if(NOT CMAKE_CXX_STANDARD)
   set(CMAKE_CXX_STANDARD 14)
@@ -7,10 +7,20 @@ endif()
 
 find_package(ament_cmake REQUIRED)
 find_package(ament_cmake_python REQUIRED)
+find_package(rclcpp_lifecycle REQUIRED)
+find_package(fs_msgs REQUIRED)
+
+add_executable(check_lifecycle_node ros2/check_lifecycle_node.cpp)
 
 # The argument to ament_python_install_package() is the name of the directory
 # alongside the CMakeLists.txt that contains the Python file.
 ament_python_install_package(${PROJECT_NAME})
+
+ament_target_dependencies(
+  check_lifecycle_node
+  rclcpp_lifecycle
+  fs_msgs
+)
 
 install(PROGRAMS
   ros2/motion_control_node.py
@@ -22,6 +32,8 @@ install(PROGRAMS
   ros2/joystick_control_node.py
   DESTINATION lib/${PROJECT_NAME}
 )
+
+install(TARGETS check_lifecycle_node DESTINATION lib/${PROJECT_NAME})
 
 install(DIRECTORY launch config DESTINATION share/${PROJECT_NAME})
 

@@ -1,7 +1,7 @@
 from simple_pid import PID
 
-from amp_control.hardware.board import Board
-from amp_control.hardware.sensor import PositionSensor
+from control.hardware.board import Board
+from control.hardware.sensor import PositionSensor
 
 from .steering_actuator import SteeringActuator
 

@@ -22,3 +22,6 @@
 [submodule "src/velodyne-drivers"]
 	path = src/velodyne-drivers
 	url = https://github.com/amperaufsc/velodyne-drivers.git
+[submodule "src/vectornav"]
+	path = src/vectornav
+	url = https://github.com/amperaufsc/vectornav.git

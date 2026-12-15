@@ -1,4 +1,4 @@
-from longitudinal_control.PID_controller import PIDController
+from .PID_controller import PIDController
 
 
 class Longitudinal_Controller:

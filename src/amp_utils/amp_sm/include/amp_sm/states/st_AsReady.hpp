@@ -59,7 +59,7 @@ struct st_AsReady : smacc2::SmaccState<st_AsReady, Amp_sm>
 
         std::vector<std::string> nodes_to_activate = {
             "/repeater_node",
-            "/perception_lifecycle_node",
+            "/perception_node",
             "/path_node",
             "/yolo_node",
             "/control_node"

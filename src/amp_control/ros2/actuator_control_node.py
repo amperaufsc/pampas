@@ -3,9 +3,9 @@
 from typing import cast
 
 import rclpy
-from amp_control.hardware.actuator import DCMotorSteeringActuator, SteeringActuator
-from amp_control.hardware.board import MockBoard, ArduinoBoard
-from amp_control.hardware.sensor import AnalogPositionSensor
+from control.hardware.actuator import DCMotorSteeringActuator, SteeringActuator
+from control.hardware.board import MockBoard, ArduinoBoard
+from control.hardware.sensor import AnalogPositionSensor
 from rclpy.node import Node, ParameterDescriptor
 from rcl_interfaces.msg import SetParametersResult
 from rclpy.parameter import Parameter
