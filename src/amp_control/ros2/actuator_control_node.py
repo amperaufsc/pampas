@@ -87,9 +87,9 @@ class ActuatorControlNode(Node):
         self.declare_parameters(
             namespace="steering_actuator_controller",
             parameters=[
-                ("kp", 50.0, ParameterDescriptor()),
+                ("kp", 7.5, ParameterDescriptor()),
                 ("ki", 0.0, ParameterDescriptor()),
-                ("kd", 0.0, ParameterDescriptor()),
+                ("kd", 0.3, ParameterDescriptor()),
                 ("setpoint", 0.0, ParameterDescriptor()),
                 ("left_command_limit", -255.0, ParameterDescriptor()),
                 ("right_command_limit", 255.0, ParameterDescriptor()),
@@ -99,9 +99,9 @@ class ActuatorControlNode(Node):
         self.declare_parameters(
             namespace="position_sensor",
             parameters=[
-                ("min", 350, ParameterDescriptor()),
-                ("center", 475, ParameterDescriptor()),
-                ("max", 600, ParameterDescriptor()),
+                ("min", 300, ParameterDescriptor()),
+                ("center", 455, ParameterDescriptor()),
+                ("max", 650, ParameterDescriptor()),
             ],
         )
 

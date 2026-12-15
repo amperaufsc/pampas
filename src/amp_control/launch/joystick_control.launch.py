@@ -13,9 +13,9 @@ def generate_launch_description() -> LaunchDescription:
                 "update_rate_hz": 100,
                 "board": "mock",
                 "steering_actuator": "dc_motor",
-                "steering_actuator_controller.kp": 100.0,
+                "steering_actuator_controller.kp": 7.5,
                 "steering_actuator_controller.ki": 0.0,
-                "steering_actuator_controller.kd": 0.0,
+                "steering_actuator_controller.kd": 0.3,
             }
         ],
     )

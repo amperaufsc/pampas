@@ -51,10 +51,10 @@ void drive(int duty) {
   digitalWrite(LEFT_PIN,  duty >= 0);
   digitalWrite(RIGHT_PIN, duty <  0);
   duty = abs(duty);
-  if (duty < 10) {
+  if (duty < 1) {
     duty = 0;
   } else {
-    duty = map(duty, 10, MAX_DUTY, 200, MAX_DUTY);
+    duty = map(duty, 1, MAX_DUTY, 200, MAX_DUTY);
   }
   pwmOutput = duty;
   analogWrite(PWM_PIN, duty);
