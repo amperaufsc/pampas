@@ -73,7 +73,7 @@ class Lifecycle_Perception(LifecycleNode):
             self.right_path = get_file_path_from_root(self.get_parameter('right_camera_info').value)
             self.set_disparity = self.get_parameter('set_disparity').value
             
-            = self.get_parameter("stereo_cam_baseline").value
+            self.get_parameter("stereo_cam_baseline").value
 
             with open(self.left_path) as arquivo:
                 self.left_camera_info = yaml.load(arquivo, Loader=yaml.FullLoader)
@@ -139,7 +139,7 @@ class Lifecycle_Perception(LifecycleNode):
             cv2img_left = bridge.imgmsg_to_cv2(img_left_msg)
 
             track = self.perception_methods.get_object_on_map(
-                cv2img_left, cv2disp_map, inference.yolov8_inference, self.baseline, self.focal_length
+                cv2img_left, cv2disp_map, inference.yolov8_inference, self.baseline
             )
 
             track = self.perception_methods.track_stamped_with_covariance_msg_compose(

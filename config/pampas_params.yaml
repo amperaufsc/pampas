@@ -5,7 +5,7 @@
   ros__parameters:
     confidence_threshold: 0.8
     use_sim_time: false
-    yolo_weights_path: ""
+    yolo_weights_path: "/config/model_weights/best.pt"
     
 /perception_node:
   ros__parameters:
@@ -42,3 +42,20 @@
     sampling_period: 0.01
     speed: 1.0
     use_sim_time: false
+
+/actuator_control_node:
+  ros__parameters:
+    board: mock
+    position_sensor:
+      center: 475
+      max: 600
+      min: 350
+    steering_actuator: dc_motor
+    steering_actuator_controller:
+      kd: 0.0
+      ki: 0.0
+      kp: 50.0
+      left_command_limit: -255.0
+      right_command_limit: 255.0
+      setpoint: 0.0
+    update_rate_hz: 100

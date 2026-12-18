@@ -1,0 +1,30 @@
+from launch import LaunchDescription
+from launch_ros.actions import Node
+
+
+def generate_launch_description() -> LaunchDescription:
+    actuator_control = Node(
+        package="amp_control",
+        executable="actuator_control_node.py",
+        name="actuator_control",
+        output="screen",
+        parameters=[
+            {
+                "update_rate_hz": 100,
+                "board": "mock",
+                "steering_actuator": "dc_motor",
+                "steering_actuator_controller.kp": 7.5,
+                "steering_actuator_controller.ki": 0.0,
+                "steering_actuator_controller.kd": 0.3,
+            }
+        ],
+    )
+
+    joystick_position = Node(
+        package="amp_control",
+        executable="joystick_control_node.py",
+        name="joystick_position",
+        output="screen",
+    )
+
+    return LaunchDescription([actuator_control, joystick_position])

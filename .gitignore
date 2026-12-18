@@ -12,3 +12,7 @@ config/model_weights/*
 
 # MkDocs build
 site/
+
+# pixi environments
+.pixi/*
+!.pixi/config.toml

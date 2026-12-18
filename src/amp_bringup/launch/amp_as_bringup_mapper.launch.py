@@ -89,10 +89,11 @@ def generate_launch_description():
         launch_arguments={"pampas_params_path" : LaunchConfiguration("pampas_params_path")}.items()
     )
 
-    low_level_control_launch = IncludeLaunchDescription(
+    actuator_control_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
-            os.path.join(get_package_share_directory('control'), 'launch', 'low_level_control.launch.py')
-        )
+            os.path.join(get_package_share_directory('control'), 'launch', 'actuator_control.launch.py')
+        ),
+        launch_arguments={"pampas_params_path" : LaunchConfiguration("pampas_params_path")}.items()
     )
 
     check_launch = IncludeLaunchDescription(
@@ -150,6 +151,12 @@ def generate_launch_description():
                     }.items()
     )
 
+    vectornav_launch = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            os.path.join(get_package_share_directory('vectornav'), 'launch', 'vectornav.launch.py')
+        )
+    )
+
     return LaunchDescription([
         LaunchArg('pampas_params_path',
                   default_value=pampas_config_default_path,
@@ -171,7 +178,7 @@ def generate_launch_description():
             name='map_orbslam_tf',
             arguments=[
                 '--x', '0', '--y', '0', '--z', '0',
-                '--qx', '0', '--qy', '0', '--qz', '0', '--qw', '0',
+                '--qx', '0', '--qy', '0', '--qz', '0', '--qw', '1',
                 '--frame-id', 'map',
                 '--child-frame-id', 'orbslam3'
             ]
@@ -182,9 +189,11 @@ def generate_launch_description():
         path_launch,
         mapper_launch,
         control_launch,
+        actuator_control_launch,
         repeater_launch,
         odometry_launch,
         check_launch,
+        vectornav_launch,
         delayed_smacc_launch,
         orbslam3_launch
         ])
