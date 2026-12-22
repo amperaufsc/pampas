@@ -4,7 +4,7 @@ from launch_ros.actions import Node
 
 def generate_launch_description() -> LaunchDescription:
     actuator_control = Node(
-        package="amp_control",
+        package="control",
         executable="actuator_control_node.py",
         name="actuator_control",
         output="screen",
@@ -21,7 +21,7 @@ def generate_launch_description() -> LaunchDescription:
     )
 
     mouse_position = Node(
-        package="amp_control",
+        package="control",
         executable="mouse_control_node.py",
         name="mouse_position",
         output="screen",
