@@ -1,18 +1,27 @@
-AMP:                          # nome do namespace  
-  control_node:               # nomde do nó (supersuper().__init__) e o que ta no launch file
-    ros__parameters:
-
-      # PID gains - longitudital control
-      Kp : 0.05               # ganho proporcional
-      Ki: 0.01                # ganho integrativo
-      Kd: 0.0                 # ganho derivativo
-
-      # KLS gains - lateral control
-      Key: 3.0                  # ganho do erro de posição
-      Keh: 4.0                  # ganho do erro de esterçamento
-
-      # Vehicle parameters
-      speed: 1.0                # velocidade do veículo
-
-      # Code parameters
-      sampling_period: 0.01  # período de amostragem
+/**/control_node:
+  ros__parameters:
+    Kp: 0.05
+    Ki: 0.01
+    Kd: 0.0
+    Key: 1.7
+    Keh: 1.5
+    speed: 1.0
+    sampling_period: 0.01
+    wheelbase: 1.0
+    steering_left_limit_deg: 35.0
+    steering_right_limit_deg: 35.0
+    camera_x: 0.0
+    camera_y: 0.0
+    camera_z: 0.0
+    camera_roll: 0.0
+    camera_pitch: 0.0
+    camera_yaw: 0.0
+    control_frame: map
+    reference_frame: base_link
+    velocity_topic: velocity
+    fit_points: 5
+    min_speed: 0.1
+    min_frenet_denominator: 0.1
+    odom_timeout: 0.5
+    velocity_timeout: 0.5
+    path_timeout: 1.0
